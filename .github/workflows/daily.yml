@@ -43,6 +43,8 @@ jobs:
           if [ "${{ github.event_name }}" != "push" ]; then export QUIZ_RECORD=1; fi
           if [ -f special_topic.txt ]; then python generate_quiz.py --out out --topic "$(cat special_topic.txt)"; else python generate_quiz.py --out out; fi
       - name: Render video
+        env:
+          QUIZ_TIGHT: "1"
         run: python make_video.py out/quiz.json out
       - name: Publish for review (GitHub release)
         run: |
@@ -71,7 +73,7 @@ jobs:
           import json, os
           q = json.load(open("out/quiz.json"))
           title = f"{q['category']} Quiz: Can You Score 5/5? #Shorts"[:100]
-          desc = q["caption"] + "\n\n" + " ".join(q.get("hashtags") or []) + "\n\nNew quiz every day - subscribe to QuizNova!"
+          desc = q["caption"] + "\n\n" + " ".join(q.get("hashtags") or []) + "\n\nComment your score from 1 to 5! New quiz every day - subscribe to QuizNova!"
           ig = q["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + " ".join(q.get("hashtags") or [])
           print(json.dumps(dict(video_url=os.environ["VIDEO_URL"], title=title, description=desc, ig_caption=ig, privacy=os.environ["PRIVACY"])))
           PY

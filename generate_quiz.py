@@ -47,7 +47,7 @@ ONE_OFF = {"2026-11-29": "Cricket Special"}   # date -> SPECIAL topic name (over
 DISPLAY = {"Cricket Special": "Cricket"}
 def pick_topic(d):
     if str(d) in ONE_OFF: return next(t for t in SPECIAL if t[0] == ONE_OFF[str(d)])
-    if d.weekday() == 6: return SPECIAL[1]  # Sunday: weekly current-affairs quiz (AI, Nvidia & cricket)
+    if d.weekday() == 6 and (d.toordinal() // 7) % 2 == 0: return SPECIAL[1]  # every second Sunday: current-affairs quiz (AI, Nvidia & cricket)
     return TOPICS[d.toordinal() % len(TOPICS)]
 def load_user_quiz(today, csv_text=None):
     """If the weekly Google Sheet has 5 complete rows for today's date, use them (no API cost). Otherwise return None."""

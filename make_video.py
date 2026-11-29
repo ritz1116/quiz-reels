@@ -57,7 +57,7 @@ def narrate(quiz):
         add("question", q["text"], q=i); sil(0.2 if TIGHT else 0.3)
         ev.append(dict(kind="think", start=round(t[0], 3), end=round(t[0] + 2.0, 3), q=i)); sil(2.0)
         add("answer", f"The answer is {q['options'][q['answer']]}!", q=i); sil(0.6 if TIGHT else 1.1)
-    add("outro", "How many did you get? Comment your score, and subscribe for a new quiz every day!"); sil(0.7)
+    add("outro", "How many did you get? Comment your score from one to five, and subscribe for a new quiz every day!"); sil(0.7)
     return np.concatenate(chunks), ev, round(t[0], 3)
 
 # ---------------- worksheet visuals ----------------
