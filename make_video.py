@@ -29,6 +29,8 @@ THEMES = [
 import datetime as _dt
 TH = THEMES[int(os.environ["QUIZ_THEME"]) % len(THEMES)] if os.environ.get("QUIZ_THEME") else THEMES[_dt.date.today().toordinal() % len(THEMES)]
 PAPER, INK, GREY, RED, GREEN = TH["paper"], TH["ink"], TH["grey"], TH["red"], TH["green"]
+# Layout alternates daily: "card" (options as rounded cards) and "list" (classic worksheet list). QUIZ_LAYOUT=card|list forces one.
+LAYOUT = os.environ.get("QUIZ_LAYOUT") or ("card" if _dt.date.today().toordinal() % 2 == 0 else "list")
 
 def ensure_models():
     os.makedirs(MODEL_DIR, exist_ok=True)
@@ -105,6 +107,12 @@ class Worksheet:
         for b in self.blk:
             for l, ly in b["qlines"]: d.text((70, ly), l, font=QF(), fill=INK)
             for o, oy in b["opts"]:
+                if LAYOUT == "card":
+                    d.rounded_rectangle((70, oy - 4, W - 70, oy + 74), radius=22, fill=TH["dial"], outline=TH["rule"], width=4)
+                    d.ellipse((90, oy + 8, 138, oy + 56), fill=INK)
+                    d.text((114, oy + 33), "ABC"[[x for x, _ in b["opts"]].index(o)], font=font(SANS, 32, 800), fill=PAPER, anchor="mm")
+                    d.text((170, oy + 2), o, font=OF(), fill=INK)
+                    continue
                 d.ellipse((74, oy + 6, 118, oy + 50), outline=INK, width=4)
                 if TH["letters"]: d.text((96, oy + 28), "ABC"[[x for x, _ in b["opts"]].index(o)], font=font(SANS, 30, 800), fill=INK, anchor="mm")
                 d.text((150, oy), o, font=OF(), fill=INK)
@@ -158,7 +166,7 @@ class Worksheet:
                     pts = [(70 + (x1 - 70) * k / 40, y + 3.5 * math.sin(k * 0.7 + li * 2.0)) for k in range(41)]
                     self._poly(d, pts, p, RED, 9)
             else:
-                _, st, y0 = s; cx, cy = 96, y0 + 28
+                _, st, y0 = s; cx, cy = (W - 130 if LAYOUT == "card" else 96), y0 + 28
                 self._poly(d, [(cx - 26, cy + 2), (cx - 6, cy + 28), (cx + 36, cy - 34)], (t - st) / 0.4, GREEN, 14)
         for e in self.ev:
             if e["kind"] == "think" and e["start"] <= t < e["end"]:
