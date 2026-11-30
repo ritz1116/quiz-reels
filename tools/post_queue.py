@@ -1,0 +1,32 @@
+"""Post queued videos whose post_on date (IST) has arrived.
+
+Each data/queue/*.json holds: file, tag, title, description, ig_caption, privacy, post_on (YYYY-MM-DD, IST).
+A video counts as posted once its GitHub release tag exists, so re-runs never post twice.
+At most one video is posted per run, so Shorts go out one at a time.
+"""
+import glob, json, os, subprocess, sys, datetime, urllib.request
+
+repo = os.environ["GITHUB_REPOSITORY"]
+hook = os.environ.get("MAKE_YT_WEBHOOK", "")
+today = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).date().isoformat()
+
+def release_exists(tag):
+    return subprocess.run(["gh", "release", "view", tag, "--repo", repo], capture_output=True).returncode == 0
+
+for path in sorted(glob.glob("data/queue/*.json")):
+    q = json.load(open(path))
+    if q.get("post_on", "9999") > today or release_exists(q["tag"]):
+        continue
+    if not hook:
+        sys.exit("MAKE_YT_WEBHOOK secret is not set")
+    subprocess.run(["cp", q["file"], "quiz.mp4"], check=True)
+    subprocess.run(["gh", "release", "create", q["tag"], "quiz.mp4", "--repo", repo, "--title", q["tag"],
+                    "--notes", f"Queued post: {q['title']}"], check=True)
+    payload = dict(video_url=f"https://github.com/{repo}/releases/download/{q['tag']}/quiz.mp4", title=q["title"],
+                   description=q["description"], ig_caption=q["ig_caption"], privacy=q["privacy"])
+    req = urllib.request.Request(hook, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    print(urllib.request.urlopen(req, timeout=120).read().decode())
+    print(f"Posted {q['tag']} ({q['privacy']})")
+    break
+else:
+    print(f"Nothing due on {today}")

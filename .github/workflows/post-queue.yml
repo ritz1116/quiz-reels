@@ -1,0 +1,22 @@
+# Posts videos queued in data/queue/*.json on their post_on date (IST), one per run, through Make.
+name: post-queue
+on:
+  push:
+    paths: ["data/queue/**"]
+  schedule:
+    - cron: "37 13 * * *"     # ~19:07 IST evening slot
+    - cron: "11 15,17 * * *"  # backups; a video already released is never posted twice
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: post-queue
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post the next due video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
+        run: python3 tools/post_queue.py
