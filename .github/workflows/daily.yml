@@ -5,6 +5,11 @@ on:
     - cron: "17 2 * * *"   # ~07:47 IST every day (off the busy :00/:30 slots)
     - cron: "43 5,8,11 * * *"   # backups: only run if today's video does not exist yet
   workflow_dispatch:
+    inputs:
+      sheet_date:
+        description: "Extra video: use the Google Sheet rows of this date (YYYY-MM-DD) instead of today"
+        required: false
+        default: ""
   push:
     paths: [".github/workflows/daily.yml"]
 permissions:
@@ -41,6 +46,7 @@ jobs:
       - name: Generate and verify quiz
         run: |
           if [ "${{ github.event_name }}" != "push" ]; then export QUIZ_RECORD=1; fi
+          if [ -n "${{ inputs.sheet_date }}" ]; then export QUIZ_DATE="${{ inputs.sheet_date }}"; fi
           if [ -f special_topic.txt ]; then python generate_quiz.py --out out --topic "$(cat special_topic.txt)"; else python generate_quiz.py --out out; fi
       - name: Render video
         env:
@@ -49,7 +55,8 @@ jobs:
       - name: Publish for review (GitHub release)
         run: |
           D=$(date -u +%F); [ "${{ github.event_name }}" = "push" ] && D="test-$D-${{ github.run_number }}"
-          TAG="quiz-$D"
+          [ -n "${{ inputs.sheet_date }}" ] && D="extra-${{ inputs.sheet_date }}-$(date -u +%H%M)"
+          TAG="quiz-$D"; echo "$D" > out/tag.txt
           python - <<'PY'
           import json
           q=json.load(open("out/quiz.json"))
@@ -67,6 +74,7 @@ jobs:
           if [ -f special_topic.txt ]; then echo "special run - YouTube is uploaded manually"; exit 0; fi
           if [ -z "$MAKE_YT_WEBHOOK" ]; then echo "MAKE_YT_WEBHOOK not set - skipping YouTube"; exit 0; fi
           D=$(date -u +%F); [ "$EVENT" = "push" ] && D="test-$D-${{ github.run_number }}"
+          [ -f out/tag.txt ] && D="$(cat out/tag.txt)"
           export VIDEO_URL="https://github.com/${{ github.repository }}/releases/download/quiz-$D/quiz.mp4"
           if [ "$EVENT" = "push" ]; then export PRIVACY=private; else export PRIVACY=public; fi
           python - <<'PY' > payload.json

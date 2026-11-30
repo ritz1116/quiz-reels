@@ -213,7 +213,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--topic")
     ap.add_argument("--history", default=os.path.join(HERE, "data", "history.json")); a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    today = datetime.date.today()
+    today = datetime.date.fromisoformat(os.environ["QUIZ_DATE"]) if os.environ.get("QUIZ_DATE") else datetime.date.today()
     topic, guidance, needs_source = (next(t for t in TOPICS + SPECIAL if t[0] == a.topic) if a.topic else pick_topic(today))
     current = topic in CURRENT_SET
     history = json.load(open(a.history)) if os.path.exists(a.history) else []
