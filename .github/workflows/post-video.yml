@@ -3,19 +3,29 @@ name: post-video
 on:
   workflow_dispatch:
     inputs:
-      video_url: { description: "Public MP4 URL", required: true }
+      file: { description: "MP4 path inside the repo (e.g. data/uploads/x.mp4)", required: true }
+      tag: { description: "Release tag to create for the file", required: true }
       title: { description: "YouTube/Facebook title", required: true }
       description: { description: "YouTube/Facebook description", required: true }
       ig_caption: { description: "Instagram caption", required: true }
       privacy: { description: "public or private", required: true, default: "public" }
+permissions:
+  contents: write
 jobs:
   post:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Host the video as a public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "${{ inputs.file }}" quiz.mp4
+          gh release create "${{ inputs.tag }}" quiz.mp4 --title "${{ inputs.tag }}" --notes "Video posted via post-video workflow"
       - name: Send to Make
         env:
           MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
-          VIDEO_URL: ${{ inputs.video_url }}
+          VIDEO_URL: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/quiz.mp4
           TITLE: ${{ inputs.title }}
           DESC: ${{ inputs.description }}
           IGC: ${{ inputs.ig_caption }}
