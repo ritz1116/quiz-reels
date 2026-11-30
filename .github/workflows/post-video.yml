@@ -1,0 +1,28 @@
+# Post any already-hosted video (e.g. a user-supplied file in a release) to YouTube, Facebook and Instagram through Make.
+name: post-video
+on:
+  workflow_dispatch:
+    inputs:
+      video_url: { description: "Public MP4 URL", required: true }
+      title: { description: "YouTube/Facebook title", required: true }
+      description: { description: "YouTube/Facebook description", required: true }
+      ig_caption: { description: "Instagram caption", required: true }
+      privacy: { description: "public or private", required: true, default: "public" }
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send to Make
+        env:
+          MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
+          VIDEO_URL: ${{ inputs.video_url }}
+          TITLE: ${{ inputs.title }}
+          DESC: ${{ inputs.description }}
+          IGC: ${{ inputs.ig_caption }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          python3 - <<'PY' > payload.json
+          import json, os
+          print(json.dumps(dict(video_url=os.environ["VIDEO_URL"], title=os.environ["TITLE"], description=os.environ["DESC"].replace("\\n", "\n"), ig_caption=os.environ["IGC"].replace("\\n", "\n"), privacy=os.environ["PRIVACY"])))
+          PY
+          curl -sS --fail -X POST -H "Content-Type: application/json" --data @payload.json "$MAKE_YT_WEBHOOK"
