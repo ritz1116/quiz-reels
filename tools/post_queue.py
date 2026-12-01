@@ -1,6 +1,7 @@
 """Post queued videos whose post_on date (IST) has arrived.
 
-Each data/queue/*.json holds: file, tag, title, description, ig_caption, privacy, post_on (YYYY-MM-DD, IST).
+Each data/queue/*.json holds: file, tag, title, description, ig_caption, privacy, post_on (YYYY-MM-DD, IST),
+and optionally post_at (HH:MM, IST): the video waits until that time on its post_on day.
 A video counts as posted once its GitHub release tag exists, so re-runs never post twice.
 All due videos are posted, 90 seconds apart; spread post_on dates to post one per day.
 """
@@ -8,7 +9,9 @@ import glob, json, os, subprocess, sys, datetime, time, urllib.request
 
 repo = os.environ["GITHUB_REPOSITORY"]
 hook = os.environ.get("MAKE_YT_WEBHOOK", "")
-today = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).date().isoformat()
+now_ist = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+today = now_ist.date().isoformat()
+now_hm = now_ist.strftime("%H:%M")
 
 def release_exists(tag):
     return subprocess.run(["gh", "release", "view", tag, "--repo", repo], capture_output=True).returncode == 0
@@ -16,7 +19,7 @@ def release_exists(tag):
 posted = 0
 for path in sorted(glob.glob("data/queue/*.json")):
     q = json.load(open(path))
-    if q.get("post_on", "9999") > today or release_exists(q["tag"]):
+    if q.get("post_on", "9999") > today or (q.get("post_on") == today and q.get("post_at", "00:00") > now_hm) or release_exists(q["tag"]):
         continue
     if not hook:
         sys.exit("MAKE_YT_WEBHOOK secret is not set")
