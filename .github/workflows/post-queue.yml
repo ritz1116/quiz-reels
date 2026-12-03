@@ -4,8 +4,8 @@ on:
   push:
     paths: ["data/queue/**"]
   schedule:
-    - cron: "37 13 * * *"     # ~19:07 IST evening slot
-    - cron: "11 15,17 * * *"  # backups; a video already released is never posted twice
+    - cron: "7 6 * * *"       # ~11:37 IST late-morning slot (weekly review: morning Reels reach far more people)
+    - cron: "41 6,7 * * *"    # backups ~12:11 and ~13:11 IST; a video already released is never posted twice
   workflow_dispatch:
 permissions:
   contents: write
