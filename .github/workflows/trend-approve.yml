@@ -1,0 +1,25 @@
+# Only needed with TREND_MODE=review: post a held Trend Sniper video. Run it from the Actions tab (or the GitHub app)
+# with the release tag shown in the trend-sniper run, e.g. trend-2026-12-04-0953.
+name: trend-approve
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release tag of the held trend video (trend-YYYY-MM-DD-HHMM)", required: true }
+permissions:
+  contents: write
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post via Make
+        env:
+          MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
+        run: |
+          mkdir -p held && gh release download "$TAG" -p quiz.json -p trend.json -D held
+          python3 tools/trend_payload.py held "https://github.com/${{ github.repository }}/releases/download/$TAG/quiz.mp4" public > payload.json
+          curl -sS -m 120 --fail -X POST -H "Content-Type: application/json" --data @payload.json "$MAKE_YT_WEBHOOK"; echo
+          gh release edit "$TAG" --title "$(gh release view "$TAG" --json name -q .name | sed 's/^PENDING //')"
