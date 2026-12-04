@@ -1,0 +1,54 @@
+# Evening "pause at the perfect moment" Short: renders locally (no API cost), releases it, posts via Make to YouTube/Facebook/Instagram.
+name: daily-challenge
+on:
+  schedule:
+    - cron: "0 14 * * *"       # 19:30 IST
+    - cron: "40 14,15 * * *"   # backups ~20:10 and ~21:10 IST (skipped if today's release exists)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily-challenge
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Today's tag (IST)
+        run: |
+          D=$(TZ=Asia/Kolkata date +%F); echo "D=$D" >> $GITHUB_ENV
+          if gh release view "challenge-$D" >/dev/null 2>&1; then echo "SKIP=1" >> $GITHUB_ENV; fi
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Render
+        if: env.SKIP != '1'
+        run: |
+          pip install -q pillow numpy soundfile
+          python - <<'PY'
+          import datetime, os, subprocess
+          d = datetime.date.fromisoformat(os.environ["D"])
+          kind = "match" if d.toordinal() % 2 == 0 else "fit"
+          subprocess.run(["python", "make_challenge.py", kind, str(d.toordinal()), "out"], check=True)
+          open(os.environ["GITHUB_ENV"], "a").write(f"KIND={kind}\n")
+          PY
+      - name: Release
+        if: env.SKIP != '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp out/challenge.mp4 quiz.mp4
+          gh release create "challenge-$D" quiz.mp4 --title "challenge-$D" --notes "Daily challenge ($KIND)"
+      - name: Send to Make
+        if: env.SKIP != '1'
+        env:
+          MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
+          VIDEO_URL: https://github.com/${{ github.repository }}/releases/download/challenge-${{ env.D }}/quiz.mp4
+        run: |
+          python3 - <<'PY' > payload.json
+          import json, os
+          fit = os.environ["KIND"] == "fit"
+          title = "Pause at the PERFECT fit - can you? #Shorts" if fit else "Pause when they match perfectly - can you? #Shorts"
+          desc = "Pause the video at the exact moment " + ("the bird fits its outline" if fit else "the two birds overlap perfectly") + ". Comment the time you paused!\n\nNew brain challenge every day - subscribe to QuizNova!\n\n#challenge #braingames #quiznova"
+          igc = "Can you pause at the perfect moment? Comment the time you paused!\n\nFollow @itsquiznova for a new challenge every day.\n\n#challenge #braingames #quiznova"
+          print(json.dumps(dict(video_url=os.environ["VIDEO_URL"], title=title, description=desc, ig_caption=igc, privacy="public")))
+          PY
+          curl -sS --fail -X POST -H "Content-Type: application/json" --data @payload.json "$MAKE_YT_WEBHOOK"
