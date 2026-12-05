@@ -83,7 +83,10 @@ jobs:
           title = f"{q['category']} Quiz: Can You Score 5/5? #Shorts"[:100]
           desc = q["caption"] + "\n\n" + " ".join(q.get("hashtags") or []) + "\n\nComment your score from 1 to 5! New quiz every day - subscribe to QuizNova!"
           ig = q["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + " ".join(q.get("hashtags") or [])
-          print(json.dumps(dict(video_url=os.environ["VIDEO_URL"], title=title, description=desc, ig_caption=ig, privacy=os.environ["PRIVACY"])))
+          # Weekly review: some topics only work on one platform (see the QuizNova Weekly Review dashboard)
+          cat = q["category"].lower()
+          plat = "ig" if any(k in cat for k in ("cricket", "movie", "music")) else "yt" if any(k in cat for k in ("human body", "general knowledge", "current affairs")) else "both"
+          print(json.dumps(dict(video_url=os.environ["VIDEO_URL"], title=title, description=desc, ig_caption=ig, privacy=os.environ["PRIVACY"], platforms=plat)))
           PY
           curl -sS -m 120 -X POST -H "Content-Type: application/json" --data @payload.json "$MAKE_YT_WEBHOOK"; echo
       - name: Save history

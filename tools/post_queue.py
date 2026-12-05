@@ -1,7 +1,8 @@
 """Post queued videos whose post_on date (IST) has arrived.
 
 Each data/queue/*.json holds: file, tag, title, description, ig_caption, privacy, post_on (YYYY-MM-DD, IST),
-and optionally post_at (HH:MM, IST): the video waits until that time on its post_on day.
+and optionally post_at (HH:MM, IST): the video waits until that time on its post_on day,
+and platforms: "both" (default), "yt" (YouTube only) or "ig" (Instagram + Facebook only).
 A video counts as posted once its GitHub release tag exists, so re-runs never post twice.
 All due videos are posted, 90 seconds apart; spread post_on dates to post one per day.
 """
@@ -29,7 +30,7 @@ for path in sorted(glob.glob("data/queue/*.json")):
     subprocess.run(["gh", "release", "create", q["tag"], "quiz.mp4", "--repo", repo, "--title", q["tag"],
                     "--notes", f"Queued post: {q['title']}"], check=True)
     payload = dict(video_url=f"https://github.com/{repo}/releases/download/{q['tag']}/quiz.mp4", title=q["title"],
-                   description=q["description"], ig_caption=q["ig_caption"], privacy=q["privacy"])
+                   description=q["description"], ig_caption=q["ig_caption"], privacy=q["privacy"], platforms=q.get("platforms", "both"))
     req = urllib.request.Request(hook, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
     print(urllib.request.urlopen(req, timeout=120).read().decode())
     print(f"Posted {q['tag']} ({q['privacy']})")
