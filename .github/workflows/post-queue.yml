@@ -1,22 +1,24 @@
-# Posts videos queued in data/queue/*.json on their post_on date (IST), one per run, through Make.
+# Schedules videos queued in data/queue/*.json (see tools/post_queue.py). Posting happens at 11:25 IST from Make.
 name: post-queue
 on:
   push:
-    paths: ["data/queue/**"]
-  schedule:
-    - cron: "7 6 * * *"       # ~11:37 IST late-morning slot (weekly review: morning Reels reach far more people)
-    - cron: "41 6,7 * * *"    # backups ~12:11 and ~13:11 IST; a video already released is never posted twice
+    paths: ["data/queue/**", "tools/post_queue.py"]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency: post-queue
 jobs:
-  post:
+  schedule:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Post the next due video
+      - name: Publish and schedule queued videos
         env:
           GH_TOKEN: ${{ github.token }}
           MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
         run: python3 tools/post_queue.py
+      - name: Save schedule
+        run: |
+          git config user.name quiz-reels-bot; git config user.email bot@users.noreply.github.com
+          git add data/schedule; git commit -m "schedule queued videos" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
