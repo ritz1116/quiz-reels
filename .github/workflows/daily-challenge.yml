@@ -23,6 +23,7 @@ jobs:
       - name: Render
         if: env.SKIP != '1'
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install -q pillow numpy soundfile
           python - <<'PY'
           import datetime, os, subprocess
