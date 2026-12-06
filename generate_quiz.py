@@ -224,7 +224,8 @@ def main():
         cap = (f"Only 1 in 10 score {n}/{n} 🧠 Question {n} stumps most people: {last}\n\n"
                f"Comment your answer to Q{n} + your score out of {n} 👇")
         tl = utopic.lower()
-        tags = (["#humanbody", "#anatomy", "#biology", "#science"] if "body" in tl or "anatomy" in tl else
+        tags = (["#medical", "#health", "#medicalquiz", "#doctor"] if any(k in tl for k in ("doctor", "disease", "medical", "infection", "vitamin", "pregnan", "hormone")) else
+                ["#humanbody", "#anatomy", "#biology", "#science"] if any(k in tl for k in ("body", "anatomy", "gland", "chemistry")) else
                 ["#space", "#astronomy", "#planets", "#science"] if "space" in tl else
                 ["#geography", "#capitals", "#countries", "#worldmap"] if "capital" in tl or "countr" in tl else
                 ["#cricket", "#indiancricket", "#ipl", "#teamindia"] if "cricket" in tl else ["#generalknowledge", "#gk", "#trivia"])
