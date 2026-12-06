@@ -27,7 +27,8 @@ def puzzle_for(d):
     """None on quiz days; else (script, K): puzzle days alternate Find it / Emoji, K picks fresh content."""
     if d < PUZZLE_START or (d - PUZZLE_START).days % 2: return None
     n = (d - PUZZLE_START).days // 2
-    return ("findit.py" if n % 2 == 0 else "emojiguess.py"), n // 2
+    # Find it #0 (panda / 69 / Q) was posted by hand on 6 Dec, so the automatic Find it series starts at #1
+    return ("findit.py", n // 2 + 1) if n % 2 == 0 else ("emojiguess.py", n // 2)
 
 def schedule(d, payload, tag):
     if d == today and now.strftime("%H:%M") >= "07:55":
