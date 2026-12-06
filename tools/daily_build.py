@@ -19,7 +19,7 @@ def release_exists(tag):
 def platforms(category):
     c = category.lower()
     if any(k in c for k in ("cricket", "movie", "music")): return "ig"          # works on Instagram, swiped away on YouTube
-    if any(k in c for k in ("human body", "general knowledge", "current affairs")): return "yt"  # the reverse
+    if any(k in c for k in ("general knowledge", "current affairs")): return "yt"  # the reverse
     return "both"
 
 built = []
@@ -40,8 +40,8 @@ for d in (today, today + datetime.timedelta(days=1)):
                     "--repo", repo, "--title", tag, "--notes-file", f"{out}/notes.md"], check=True)
     tags = " ".join(q.get("hashtags") or [])
     payload = dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz.mp4",
-                   title=f"{q['category']} Quiz: Can You Score 5/5? #Shorts"[:100],
-                   description=q["caption"] + "\n\n" + tags + "\n\nComment your score from 1 to 5! New quiz every day - subscribe to QuizNova!",
+                   title=f"{q['category']} Quiz: Can You Score {len(q['questions'])}/{len(q['questions'])}? #Shorts"[:100],
+                   description=q["caption"] + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
                    ig_caption=q["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                    privacy="public", platforms=platforms(q["category"]))
     if d == today and now.strftime("%H:%M") >= "07:55":

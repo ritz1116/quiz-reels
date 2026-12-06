@@ -69,7 +69,7 @@ def load_user_quiz(today, csv_text=None):
         e = validate(q, True)
         if e: errs.append(f"{text or '(blank)'}: {'; '.join(e)}")
         qs.append(q)
-    if len(qs) != 5 or errs:
+    if len(qs) not in (5, 10) or errs:
         print("sheet rows for today are incomplete/invalid, auto-generating:", len(qs), errs); return None
     topic = next((r[1].strip() for r in mine if r[1].strip()), "General Knowledge")
     return topic, qs
@@ -220,10 +220,18 @@ def main():
     mine = None if a.topic else load_user_quiz(today)
     if mine:
         utopic, uq = mine
-        quiz = dict(category=utopic, title="Can you score 5/5?", questions=uq, caption=f"{utopic} quiz - how many did you get? Tell us in the comments!",
-                    hashtags=["#quiz", "#trivia", "#generalknowledge", "#brainteaser", "#quiznova"], meta=dict(date=str(today), model="user-provided"))
+        n = len(uq); last = uq[-1]["text"]
+        cap = (f"Only 1 in 10 score {n}/{n} 🧠 Question {n} stumps most people: {last}\n\n"
+               f"Comment your answer to Q{n} + your score out of {n} 👇")
+        tl = utopic.lower()
+        tags = (["#humanbody", "#anatomy", "#biology", "#science"] if "body" in tl or "anatomy" in tl else
+                ["#space", "#astronomy", "#planets", "#science"] if "space" in tl else
+                ["#geography", "#capitals", "#countries", "#worldmap"] if "capital" in tl or "countr" in tl else
+                ["#cricket", "#indiancricket", "#ipl", "#teamindia"] if "cricket" in tl else ["#generalknowledge", "#gk", "#trivia"])
+        quiz = dict(category=utopic, title=f"Only 1 in 10 score {n}/{n}", questions=uq, caption=cap,
+                    hashtags=["#quiz"] + tags + ["#quiznova"], meta=dict(date=str(today), model="user-provided"))
         json.dump(quiz, open(os.path.join(a.out, "quiz.json"), "w"), indent=1, ensure_ascii=False)
-        json.dump(dict(topic=utopic, date=str(today), verified=5, model="user-provided", usage=usage, log=[]), open(os.path.join(a.out, "verification.json"), "w"), indent=1)
+        json.dump(dict(topic=utopic, date=str(today), verified=len(uq), model="user-provided", usage=usage, log=[]), open(os.path.join(a.out, "verification.json"), "w"), indent=1)
         if os.environ.get("QUIZ_RECORD") == "1":
             json.dump((history + [q["text"] for q in uq])[-400:], open(a.history, "w"), indent=1, ensure_ascii=False)
         print("OK user-provided questions for", today, "topic", utopic); return

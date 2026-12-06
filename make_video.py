@@ -57,7 +57,8 @@ def narrate(quiz):
         add("question", q["text"], q=i); sil(0.2 if TIGHT else 0.3)
         ev.append(dict(kind="think", start=round(t[0], 3), end=round(t[0] + 2.0, 3), q=i)); sil(2.0)
         add("answer", f"The answer is {q['options'][q['answer']]}!", q=i); sil(0.6 if TIGHT else 1.1)
-    add("outro", "How many did you get? Comment your score from one to five, and subscribe for a new quiz every day!"); sil(0.7)
+    n = len(quiz["questions"]); words = {5: "five", 10: "ten"}[n]
+    add("outro", f"How many did you get? Comment your score out of {words}, and follow for a new quiz every day!"); sil(1.2)
     return np.concatenate(chunks), ev, round(t[0], 3)
 
 # ---------------- worksheet visuals ----------------
@@ -102,7 +103,7 @@ class Worksheet:
         cat = quiz["category"].upper(); fs = 88
         while font(SERIF if TH["serif"] else SANS, fs, 800 if not TH["serif"] else 700).getlength(cat) > 940: fs -= 4
         d.text((W // 2, 95), cat, font=font(SERIF if TH["serif"] else SANS, fs, 800 if not TH["serif"] else 700), fill=INK, anchor="mm")
-        d.text((W // 2, 185), quiz.get("title", "Can you score 5/5?"), font=font(SANS, 46, 500), fill=GREY, anchor="mm")
+        d.text((W // 2, 185), quiz.get("title", f"Can you score {len(quiz['questions'])}/{len(quiz['questions'])}?"), font=font(SANS, 46, 500), fill=GREY, anchor="mm")
         d.line([(70, 240), (W - 70, 240)], fill=TH["rule"], width=3)
         for b in self.blk:
             for l, ly in b["qlines"]: d.text((70, ly), l, font=QF(), fill=INK)
@@ -169,6 +170,18 @@ class Worksheet:
                 _, st, y0 = s; cx, cy = (W - 130 if LAYOUT == "card" else 96), y0 + 28
                 self._poly(d, [(cx - 26, cy + 2), (cx - 6, cy + 28), (cx + 36, cy - 34)], (t - st) / 0.4, GREEN, 14)
         for e in self.ev:
+            if e["kind"] == "outro" and t >= e["start"]:
+                a = ease((t - e["start"]) / 0.4); n = len(self.qs)
+                ranks = [("10/10", "Genius"), ("7-9", "Sharp"), ("4-6", "Getting there"), ("0-3", "Rookie")] if n == 10 else [("5/5", "Genius"), ("3-4", "Sharp"), ("0-2", "Rookie")]
+                top = 560; bh = 250 + 120 * len(ranks)
+                ov2 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); o2 = ImageDraw.Draw(ov2)
+                o2.rounded_rectangle((90, top, W - 90, top + bh), radius=40, fill=TH["dial"] + (int(245 * a),), outline=TH["rule"] + (int(255 * a),), width=6)
+                o2.text((W // 2, top + 95), "YOUR SCORE?", font=font(SANS, 84, 800), fill=INK + (int(255 * a),), anchor="mm")
+                for k, (sc, nm) in enumerate(ranks):
+                    y = top + 210 + k * 120; col = (GREEN if k == 0 else RED if k == len(ranks) - 1 else INK) + (int(255 * a),)
+                    o2.text((190, y), sc, font=font(SANS, 70, 800), fill=col, anchor="lm")
+                    o2.text((470, y), nm, font=font(SANS, 62, 600), fill=INK + (int(255 * a),), anchor="lm")
+                im = Image.alpha_composite(im.convert("RGBA"), ov2).convert("RGB"); d = ImageDraw.Draw(im)
             if e["kind"] == "think" and e["start"] <= t < e["end"]:
                 mid = self.blk[e["q"]]["opts"][1][1] - c + 36; cx, r = 900, 78; el = t - e["start"]
                 d.ellipse((cx - r, mid - r, cx + r, mid + r), fill=TH["dial"], outline=TH["rule"], width=10)
@@ -218,7 +231,7 @@ def mix_audio(nar24, ev, total, path):
 
 def main(quiz_path, out_dir):
     quiz = json.load(open(quiz_path)); os.makedirs(out_dir, exist_ok=True)
-    assert len(quiz["questions"]) == 5 and all(len(q["options"]) == 3 for q in quiz["questions"]), "need 5 questions x 3 options"
+    assert len(quiz["questions"]) in (5, 10) and all(len(q["options"]) == 3 for q in quiz["questions"]), "need 5 or 10 questions x 3 options"
     nar, ev, total = narrate(quiz)
     json.dump(dict(events=ev, total=total), open(os.path.join(out_dir, "timings.json"), "w"), indent=1)
     ws = Worksheet(quiz, ev)
