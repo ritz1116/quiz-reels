@@ -1,4 +1,5 @@
-.kokoro/
-out/
-__pycache__/
 *.pyc
+.kokoro/
+__pycache__/
+out/
+out_puzzle/

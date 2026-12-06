@@ -7,7 +7,7 @@ on:
     - cron: "43 8,14 * * *"      # extra tries; a quiz already built is never rebuilt
   workflow_dispatch:
   push:
-    paths: [".github/workflows/daily.yml", "tools/daily_build.py"]
+    paths: [".github/workflows/daily.yml", "tools/daily_build.py", "puzzles/**"]
 permissions:
   contents: write
 concurrency: daily-quiz
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-noto-color-emoji
       - run: pip install -r requirements.txt
       - uses: actions/cache@v4
         with: { path: .kokoro, key: kokoro-v1 }

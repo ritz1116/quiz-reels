@@ -1,0 +1,123 @@
+"""'Find it' puzzle Short: 3 levels of spot-the-odd-one-out, countdown, reveal, loop ending. Works on mute."""
+import sys, random
+import os
+from kit import *
+
+K = int(os.environ.get("PUZZLE_K", "0"))   # puzzle number: picks the level set, so no two videos repeat
+random.seed(1000 + K)
+EASY = [("🐨", "🐼"), ("🍅", "🍎"), ("🐶", "🐱"), ("🌕", "🌝"), ("🚗", "🚕"), ("🍩", "🥯"), ("🐸", "🐢"), ("🌸", "🌺"),
+        ("🍋", "🍌"), ("🐧", "🐦"), ("🚌", "🚎"), ("🐝", "🐞"), ("🍇", "🫐"), ("⭐", "🌟"), ("🐟", "🐠"), ("🍓", "🍒"), ("🦁", "🐯"), ("🍊", "🍑")]
+MED = [("96", "69"), ("18", "81"), ("52", "25"), ("38", "83"), ("71", "17"), ("66", "99"), ("16", "61"), ("58", "85"), ("23", "32"), ("47", "74")]
+HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("M", "N"), ("6", "8"), ("S", "5")]
+e, m, h = EASY[K % len(EASY)], MED[K % len(MED)], HARD[(K * 3) % len(HARD)]
+BG = make_bg((34, 40, 92), (12, 14, 36))
+GX0, GX1, GY0, GY1 = 60, 1020, 430, 1600
+ORANGE = (255, 150, 60)
+
+LEVELS = [  # kind, crowd, odd, cols, rows, size, search seconds, label
+    ("emoji", e[0], e[1], 7, 9, 104, 6, "Find the " + e[1]),
+    ("text", m[0], m[1], 8, 11, 66, 7, "Find the " + m[1]),
+    ("text", h[0], h[1], 10, 14, 64, 8, "Find the " + h[1]),
+]
+T = []; t = 0.0
+for L in LEVELS:
+    T.append((t, t + L[6], t + L[6] + 2.2)); t += L[6] + 2.2
+END0 = t; TOTAL = END0 + 3.6
+
+def build(L):
+    kind, crowd, odd, cols, rows, size = L[:6]
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    cw, ch = (GX1 - GX0) / cols, (GY1 - GY0) / rows
+    oc, orow = random.randint(1, cols - 2), random.randint(2, rows - 2)
+    f = F('Bold', size)
+    for r in range(rows):
+        for c in range(cols):
+            cx, cy = GX0 + (c + .5) * cw, GY0 + (r + .5) * ch
+            s = odd if (c, r) == (oc, orow) else crowd
+            if kind == "emoji": paste_emoji(img, s, cx, cy, size)
+            else:
+                tw = d.textlength(s, font=f); d.text((cx - tw / 2, cy - size * 0.62), s, font=f, fill=CREAM)
+    return img, (GX0 + (oc + .5) * cw, GY0 + (orow + .5) * ch, max(cw, ch) * 0.62)
+
+GRIDS = [build(L) for L in LEVELS]
+
+def label(d, img, y, s, font, fill, x=W / 2):
+    """centre a line that may end with one emoji"""
+    if s[-1] == LEVELS[0][2][-1]:
+        txt = s[:-1].rstrip(); tw = d.textlength(txt, font=font) + 20 + 90; x0 = x - tw / 2
+        d.text((x0, y), txt, font=font, fill=fill); paste_emoji(img, s[-1], x0 + d.textlength(txt, font=font) + 20 + 45, y + 48, 86)
+    else: text_c(d, y, s, font, fill, x)
+
+def frame(t):
+    img = BG.copy()
+    if t >= END0: return end_frame(t - END0)
+    i = max(k for k in range(3) if t >= T[k][0]); s0, s1, s2 = T[i]; L = LEVELS[i]
+    grid, (ox, oy, R) = GRIDS[i]
+    lt = t - s0
+    a_in = ease(seg(lt, 0, 0.3))
+    reveal = t >= s1
+    g = grid
+    if reveal:  # dim the crowd, keep the odd one bright
+        dim = ease(seg(t, s1, s1 + 0.35)) * 0.72
+        g = grid.copy(); ov = Image.new('RGBA', (W, H), (8, 10, 28, int(255 * dim)))
+        hole = Image.new('L', (W, H), 255); ImageDraw.Draw(hole).ellipse((ox - R, oy - R, ox + R, oy + R), fill=0)
+        ov.putalpha(Image.fromarray((np.array(ov.getchannel('A'), np.float32) * np.array(hole, np.float32) / 255).astype(np.uint8)))
+        g.alpha_composite(ov)
+    if a_in < 1:
+        g = g.copy(); g.putalpha(g.getchannel('A').point(lambda v: int(v * a_in)))
+    img.alpha_composite(g)
+    d = ImageDraw.Draw(img)
+    # header: level + target
+    spaced(d, 120, f"LEVEL {i + 1} OF 3", F('Bold', 40), YEL, sp=8)
+    label(d, img, 185, L[7], F('ExtraBold', 92), CREAM)
+    # timer bar
+    rem = max(0.0, s1 - t); frac = rem / L[6]
+    d.rounded_rectangle((90, 340, 990, 372), 16, fill=(255, 255, 255, 40))
+    if frac > 0:
+        col = RED if rem <= 3 else GREEN
+        d.rounded_rectangle((90, 340, 90 + 900 * frac, 372), 16, fill=col)
+    if not reveal:
+        n = str(int(math.ceil(rem))); f = F('ExtraBold', 64)
+        text_c(d, 1650, n, f, RED if rem <= 3 else CREAM)
+    else:
+        p = seg(t, s1, s1 + 0.4); pulse = 1 + 0.08 * math.sin((t - s1) * 9)
+        rr = R * (1.6 - 0.6 * eout(p)) * pulse
+        for w_ in range(10): d.ellipse((ox - rr - w_, oy - rr - w_, ox + rr + w_, oy + rr + w_), outline=ORANGE)
+        text_c(d, 1650, "Did you find it? ✓", F('ExtraBold', 64), A(GREEN, eout(seg(t, s1 + 0.2, s1 + 0.6))))
+    # hook for the first seconds
+    if t < 2.6:
+        a = min(ease(seg(t, 0.15, 0.4)), ease(seg(2.6 - t, 0, 0.3)))
+        ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+        od.rounded_rectangle((110, 1730, 970, 1850), 30, fill=A((255, 201, 74), a))
+        text_c(od, 1752, "Only 1 in 20 find all 3", F('ExtraBold', 60), A((20, 20, 40), a))
+        img.alpha_composite(ov)
+    return fade(img, t, TOTAL, fin=0.01, fout=0.01)
+
+FIRST = None
+def end_frame(u):
+    img = BG.copy(); d = ImageDraw.Draw(img)
+    a = back(seg(u, 0, 0.45))
+    text_c(d, 640, "How many did", F('ExtraBold', 100), A(CREAM, a))
+    text_c(d, 760, "you find?", F('ExtraBold', 100), A(CREAM, a))
+    text_c(d, 930, "Comment your score /3", F('Bold', 64), A(YEL, eout(seg(u, 0.5, 0.9))))
+    text_c(d, 1040, "Tag a friend who'd miss level 3", F('Medium', 46), A(MUTE, eout(seg(u, 0.9, 1.3))))
+    text_c(d, 1250, "↻ Watch again", F('Bold', 56), A(GREEN, eout(seg(u, 1.4, 1.8))))
+    out = img.convert('RGB')
+    x = seg(u, 3.6 - 0.35, 3.6)  # cross-fade into the first frame so the loop is seamless
+    if x > 0: out = Image.blend(out, FIRST, ease(x))
+    return out
+
+FIRST = frame(0.5)
+META = dict(title="Find the Odd One Out: Only 1 in 20 Get All 3 #Shorts",
+            caption=f"Only 1 in 20 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
+            hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"])
+if __name__ == "__main__":
+    if sys.argv[1:] == ["preview"]:
+        for tt in (0.5, 7.0, 16.0, 26.0):
+            frame(tt).convert('RGB').save(f'{D}/fi_{tt}.jpg', quality=85)
+    else:
+        ev = [('whoosh', s0) for s0, _, _ in T] + [('ding', s1) for _, s1, _ in T] + [('whoosh', END0)]
+        for s0, s1, _ in T:
+            for k in range(int(s1 - s0)): ev.append(('tick', s0 + k + (s1 - s0 - int(s1 - s0))))
+        out = render('puzzle', TOTAL, frame, ev, mood='bright', seed=3 + K)
+        import json; json.dump(META, open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1); print(out)
