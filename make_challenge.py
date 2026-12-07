@@ -103,7 +103,8 @@ class Base:
         swoosh(sfx, 0.1, 0.6, 0.25)
         for ts in self.tick_times(): tone(sfx, ts, 1500, 0.06, 90, 0.5)
         for ts in self.swoosh_times(): swoosh(sfx, ts, 0.4, 0.18)
-        for f, v in ((784, 0.5), (1175, 0.3), (1568, 0.2)): tone(sfx, self.t_rev, f, 0.9, 4, v)
+        for tr in self.ding_times():
+            for f, v in ((784, 0.5), (1175, 0.3), (1568, 0.2)): tone(sfx, tr, f, 0.9, 4, v)
         nz = lambda a: a / max(1e-9, np.abs(a).max())
         mix = (nz(sfx) * 0.55 + nz(music) * 0.12)[:n]; mix = mix / np.abs(mix).max() * 0.9
         w = wave.open(path, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
@@ -111,6 +112,7 @@ class Base:
 
     def tick_times(self): return []
     def swoosh_times(self): return []
+    def ding_times(self): return [self.t_rev]
 
 
 class Odd(Base):
@@ -311,65 +313,103 @@ class Hunt(Base):
             d.ellipse((x - rr, y - rr, x + rr, y + rr), outline=(255, 70, 90, int(255 * u)), width=w)
 
 
+def fit_text(d, y, text, size, weight, fill, maxw=W - 120):
+    """centred text that shrinks until it fits the screen width"""
+    while size > 24 and d.textlength(text, font=font(SANS, size, weight)) > maxw: size -= 4
+    d.text((W // 2, y), text, font=font(SANS, size, weight), fill=fill, anchor="mm")
+
+
 class Stop(Hunt):
-    """Pause-at-the-perfect-moment: kind 'fit' (bird sweeps+spins into an outline) or 'match' (two birds cross and overlap exactly once)."""
-    play_len, TM, SZ, CY, A, HALF, OM = 8.0, 4.0, 300, 1000, 330, 1.5, 60.0
+    """Pause-at-the-perfect-moment, 3 rounds that get faster. Starts straight on the action (no title card):
+    kind 'fit' = bird sweeps and spins into its outline; 'match' = two birds cross and overlap exactly once."""
+    HOOK, OUTRO = 0.0, 3.0
+    SZ, CY, A, OM = 300, 1000, 330, 60.0
+    ROUND_LEN, REV_LEN = 6.0, 2.2
+    SPEEDS = [(1.5, "ROUND 1 of 3", "slow"), (1.05, "ROUND 2 of 3", "faster"), (0.75, "ROUND 3 of 3", "insane")]
     kind = "fit"
 
     def setup(self):
-        col = [(96, 176, 52, 255), (240, 150, 40, 255), (70, 150, 230, 255), (230, 80, 120, 255)][self.rng.randrange(4)]
-        self.spr = self.sprite(col, self.SZ)
-        self.tgt = self.rng.uniform(0, 360); self.dirn = self.rng.choice((-1, 1))
-        if self.kind == "match": self.OM = 40.0
-        else: self.TM = self.rng.choice([3.0, 3.5, 4.0, 4.5, 5.0])
-        self.hook_line = "PAUSE AT THE PERFECT FIT" if self.kind == "fit" else "PAUSE WHEN THEY MATCH"
-        self.hook_sub = "freeze the exact moment"
-        self.answer = f"{self.TM:.1f}s"
-        al = self.spr.split()[3].rotate(self.tgt, expand=True, resample=Image.BICUBIC)
-        edge = ImageChops.subtract(al.filter(ImageFilter.MaxFilter(13)), al)
-        self.outline_mask, self.fill_mask = edge, al.point(lambda v: 70 if v > 128 else 0)
+        cols = [(96, 176, 52, 255), (240, 150, 40, 255), (70, 150, 230, 255), (230, 80, 120, 255)]
+        self.rounds = []
+        for r, (half, label, speed) in enumerate(self.SPEEDS):
+            spr = self.sprite(cols[(self.rng.randrange(4) + r) % 4], self.SZ)
+            tgt = self.rng.uniform(0, 360)
+            al = spr.split()[3].rotate(tgt, expand=True, resample=Image.BICUBIC)
+            edge = ImageChops.subtract(al.filter(ImageFilter.MaxFilter(13)), al)
+            self.rounds.append(dict(spr=spr, tgt=tgt, dirn=self.rng.choice((-1, 1)), half=half, label=label, speed=speed,
+                                    tm=round(self.rng.uniform(2.6, 4.6), 1), om=40.0 if self.kind == "match" else self.OM,
+                                    edge=edge, fillm=al.point(lambda v: 70 if v > 128 else 0)))
         self.cx = W // 2
-        self.pre_pad = 0
-        # outline of the target sits at the screen centre (fit variant only)
-    def pos(self, lt, which=0):
-        k = lt - self.TM
-        if self.kind == "fit":
-            x = self.cx + self.dirn * self.A * math.sin(math.pi * k / self.HALF); y = self.CY + 80 * math.sin(math.pi * k / (self.HALF * 0.5))
-            return x, y, self.tgt + self.OM * k * self.dirn
-        sg = 1 if which == 0 else -1
-        x = self.cx + sg * self.dirn * self.A * math.sin(math.pi * k / self.HALF); y = self.CY + sg * 90 * math.sin(math.pi * k / (self.HALF * 0.5))
-        return x, y, self.tgt + sg * self.OM * k
+        self.play_len = len(self.rounds) * (self.ROUND_LEN + self.REV_LEN) - self.REVEAL
+        self.hook_line = "PAUSE AT THE PERFECT FIT" if self.kind == "fit" else "PAUSE WHEN THEY MATCH"
+        self.answer = " / ".join(f"{r['tm']:.1f}s" for r in self.rounds)
 
-    def blit(self, ov, x, y, ang, a=255):
-        im = self.spr.rotate(ang, expand=True, resample=Image.BICUBIC)
-        if a < 255: im = im.copy(); im.putalpha(im.split()[3].point(lambda v: v * a // 255))
+    def starts(self): return [self.t_play + i * (self.ROUND_LEN + self.REV_LEN) for i in range(len(self.rounds))]
+    def tick_times(self): return []
+    def swoosh_times(self): return self.starts()
+    def ding_times(self): return [s + self.ROUND_LEN for s in self.starts()]
+
+    def pos(self, R, lt, which=0):
+        k = lt - R["tm"]; sg = 1 if which == 0 else -1; hf = R["half"]
+        if self.kind == "fit":
+            return (self.cx + R["dirn"] * self.A * math.sin(math.pi * k / hf), self.CY + 80 * math.sin(math.pi * k / (hf * 0.5)),
+                    R["tgt"] + R["om"] * k * R["dirn"] / hf * 1.5)
+        return (self.cx + sg * R["dirn"] * self.A * math.sin(math.pi * k / hf), self.CY + sg * 90 * math.sin(math.pi * k / (hf * 0.5)),
+                R["tgt"] + sg * R["om"] * k / hf * 1.5)
+
+    def blit(self, ov, R, x, y, ang):
+        im = R["spr"].rotate(ang, expand=True, resample=Image.BICUBIC)
         ov.paste(im, (int(x - im.width / 2), int(y - im.height / 2)), im)
 
-    def outline(self, ov, col):
-        w, h = self.outline_mask.size; ox, oy = int(self.cx - w / 2), int(self.CY - h / 2)
-        fill = Image.new("RGBA", (w, h), (255, 255, 255, 0)); fill.putalpha(self.fill_mask)
-        ov.paste(fill, (ox, oy), fill)
-        ln = Image.new("RGBA", (w, h), col); ln.putalpha(self.outline_mask); ov.paste(ln, (ox, oy), ln)
+    def outline(self, ov, R, col):
+        w, h = R["edge"].size; ox, oy = int(self.cx - w / 2), int(self.CY - h / 2)
+        fill = Image.new("RGBA", (w, h), (255, 255, 255, 0)); fill.putalpha(R["fillm"]); ov.paste(fill, (ox, oy), fill)
+        ln = Image.new("RGBA", (w, h), col); ln.putalpha(R["edge"]); ov.paste(ln, (ox, oy), ln)
 
-    def draw_scene(self, ov, lt, col=(255, 255, 255, 235)):
-        if self.kind == "fit":
-            self.outline(ov, col); self.blit(ov, *self.pos(lt))
+    def scene(self, ov, R, lt, col=(255, 255, 255, 235)):
+        if self.kind == "fit": self.outline(ov, R, col); self.blit(ov, R, *self.pos(R, lt))
+        else: self.blit(ov, R, *self.pos(R, lt, 0)); self.blit(ov, R, *self.pos(R, lt, 1))
+
+    def frame(self, t):
+        im = self.bg.convert("RGBA"); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+        if t >= self.t_out:
+            return self.outro_frame(im, t - self.t_out)
+        st = self.starts(); i = max(k for k in range(len(st)) if t >= st[k]); R = self.rounds[i]; lt = t - st[i]
+        acc = self.th[2]
+        # round pill + dots (small, fits the screen)
+        d.rounded_rectangle((W // 2 - 200, 90, W // 2 + 200, 160), radius=35, fill=acc + (255,))
+        d.text((W // 2, 125), R["label"], font=font(SANS, 38, 800), fill=(24, 20, 60, 255), anchor="mm")
+        fit_text(d, 215, R["speed"].upper(), 44, 700, MUTE + (255,))
+        if lt < self.ROUND_LEN:
+            self.scene(ov, R, lt)
+            d.text((W // 2, 1560), f"{lt:0.1f}s", font=font(SANS, 120, 800), fill=WHITE + (255,), anchor="mm")
+            # closeness meter: fills up as the perfect moment approaches, then drains again
+            close = max(0.0, 1 - abs(lt - R["tm"]) / 1.2)
+            d.rounded_rectangle((240, 1660, 840, 1690), radius=15, fill=(255, 255, 255, 40))
+            if close > 0:
+                c = (80, 230, 140) if close > 0.85 else acc
+                d.rounded_rectangle((240, 1660, 240 + 600 * close, 1690), radius=15, fill=c + (255,))
+            fit_text(d, 1745, "pause now?" if close > 0.85 else "pause at the perfect moment", 42, 700, MUTE + (255,))
         else:
-            self.blit(ov, *self.pos(lt, 0)); self.blit(ov, *self.pos(lt, 1))
+            u = ease((lt - self.ROUND_LEN) / 0.35); g = (80, 230, 140, 255)
+            if self.kind == "fit": self.outline(ov, R, g); self.blit(ov, R, *self.pos(R, R["tm"]))
+            else: self.scene(ov, R, R["tm"])
+            d.text((W // 2, 1560), f"{R['tm']:.1f}s", font=font(SANS, 130, 800), fill=g[:3] + (int(255 * u),), anchor="mm")
+            fit_text(d, 1690, "PERFECT! Did you get it?", 52, 800, WHITE + (int(255 * u),))
+        if t < 2.6:  # hook over the action, never a separate title card
+            a = min(1.0, t / 0.25, (2.6 - t) / 0.3); a8 = int(255 * max(0.0, a))
+            d.rounded_rectangle((70, 300, W - 70, 470), radius=36, fill=(255, 255, 255, int(235 * max(0.0, a))))
+            fit_text(d, 350, "Only 1 in 20 nail all 3", 62, 800, (24, 20, 60, a8), maxw=W - 200)
+            fit_text(d, 425, "pause the video at the perfect moment", 40, 700, (70, 60, 110, a8), maxw=W - 200)
+        return Image.alpha_composite(im, ov).convert("RGB")
 
-    def play(self, ov, d, t):
-        self.header(d, "Pause at the exact moment" if self.kind == "fit" else "Pause when they overlap", "perfect fit = pause!" if self.kind == "fit" else "they must line up perfectly")
-        self.draw_scene(ov, t)
-        d.text((W // 2, 1600), f"{t:0.1f}s", font=font(SANS, 110, 800), fill=WHITE + (255,), anchor="mm")
-        d.text((W // 2, 1710), "comment the time you paused", font=font(SANS, 44, 700), fill=MUTE + (255,), anchor="mm")
-
-    def reveal(self, ov, d, t):
-        u = ease(t / 0.4); self.header(d, "Perfect!", f"the exact moment was {self.answer}")
-        g = (80, 230, 140, 255)
-        if self.kind == "fit": self.outline(ov, g); self.blit(ov, *self.pos(self.TM))
-        else: self.draw_scene(ov, self.TM)
-        d.text((W // 2, 1600), self.answer, font=font(SANS, 130, 800), fill=g[:3] + (int(255 * u),), anchor="mm")
-        d.text((W // 2, 1710), "did you pause here?", font=font(SANS, 48, 700), fill=MUTE + (int(255 * u),), anchor="mm")
+    def outro_frame(self, im, u):
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov); a = int(255 * ease(u / 0.4))
+        fit_text(d, 640, "How close did you get?", 92, 800, WHITE + (a,))
+        fit_text(d, 790, "Comment your 3 times", 64, 800, self.th[2] + (a,))
+        fit_text(d, 880, "Which round got you?", 50, 700, MUTE + (a,))
+        fit_text(d, 1120, "Follow QuizNova for daily challenges", 46, 700, MUTE + (a,))
+        return Image.alpha_composite(im, ov).convert("RGB")
 
 
 class Match(Stop): kind = "match"
@@ -382,7 +422,10 @@ def render(kind, seed, out_dir, preview=False):
     os.makedirs(out_dir, exist_ok=True)
     ch = TEMPLATES[kind](seed)
     if preview:
-        for name, t in (("a", ch.t_play + 0.5), ("b", ch.t_play + ch.play_len - 1.2), ("c", ch.t_rev + 1.5)):
+        pts = (("a", ch.t_play + 0.5), ("b", ch.t_play + ch.play_len - 1.2), ("c", ch.t_rev + 1.5))
+        if isinstance(ch, Stop):
+            st = ch.starts(); pts = (("a", 1.0), ("b", st[1] + ch.rounds[1]["tm"] - 0.1), ("c", st[2] + ch.ROUND_LEN + 1), ("d", ch.t_out + 1.5))
+        for name, t in pts:
             ch.frame(t).save(os.path.join(out_dir, f"{kind}_{name}.png"))
         return ch
     wav = os.path.join(out_dir, "c.wav"); ch.audio(wav)

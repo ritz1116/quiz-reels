@@ -100,11 +100,9 @@ class Worksheet:
         rng = np.random.default_rng(3)
         arr = np.full((ph, W, 3), PAPER, dtype=np.int16) + rng.integers(-3, 4, (ph, W, 1)).astype(np.int16)
         im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-        cat = quiz["category"].upper(); fs = 88
-        while font(SERIF if TH["serif"] else SANS, fs, 800 if not TH["serif"] else 700).getlength(cat) > 940: fs -= 4
-        d.text((W // 2, 95), cat, font=font(SERIF if TH["serif"] else SANS, fs, 800 if not TH["serif"] else 700), fill=INK, anchor="mm")
-        d.text((W // 2, 185), quiz.get("title", f"Can you score {len(quiz['questions'])}/{len(quiz['questions'])}?"), font=font(SANS, 46, 500), fill=GREY, anchor="mm")
-        d.line([(70, 240), (W - 70, 240)], fill=TH["rule"], width=3)
+        # no title on the page: the video opens straight on question 1; a short hook banner sits over the top margin instead
+        cat = quiz["category"].upper(); fs = 40
+        d.text((70, 250), cat, font=font(SANS, fs, 800), fill=GREY)
         for b in self.blk:
             for l, ly in b["qlines"]: d.text((70, ly), l, font=QF(), fill=INK)
             for o, oy in b["opts"]:
@@ -187,6 +185,13 @@ class Worksheet:
                 d.ellipse((cx - r, mid - r, cx + r, mid + r), fill=TH["dial"], outline=TH["rule"], width=10)
                 d.arc((cx - r, mid - r, cx + r, mid + r), -90, -90 + 360 * (1 - el / 2.0), fill=RED, width=12)
                 d.text((cx, mid - 4), "2" if el < 1 else "1", font=font(SANS, 92, 800), fill=INK, anchor="mm")
+        if t < 2.8:  # hook over the first question, not a title card
+            n = len(self.qs); a = max(0.0, min(1.0, t / 0.25, (2.8 - t) / 0.35))
+            ov3 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); o3 = ImageDraw.Draw(ov3)
+            o3.rounded_rectangle((60, 40, W - 60, 225), radius=36, fill=INK + (int(240 * a),))
+            o3.text((W // 2, 105), f"Only 1 in 10 score {n}/{n}", font=font(SANS, 66, 800), fill=PAPER + (int(255 * a),), anchor="mm")
+            o3.text((W // 2, 180), "answer before the timer runs out", font=font(SANS, 40, 600), fill=PAPER + (int(220 * a),), anchor="mm")
+            im = Image.alpha_composite(im.convert("RGBA"), ov3).convert("RGB")
         return im
 
 # ---------------- audio mix (voice + light music + sfx) ----------------
