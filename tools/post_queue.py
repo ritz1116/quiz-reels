@@ -1,10 +1,10 @@
-"""Schedule queued videos for the 11:25 IST slot.
+"""Schedule queued videos for the 12:25 IST slot.
 
 Each data/queue/*.json holds: file, tag, title, description, ig_caption, privacy, post_on (YYYY-MM-DD, IST),
 and optionally platforms: "both" (default), "yt" (YouTube only) or "ig" (Instagram + Facebook only).
 For every item due today or later this publishes release <tag> with the video and writes
-data/schedule/<post_on>-late.json; the Make scenario "QuizNova timer" posts that file at 11:25 IST.
-One queued video per day. An item for today found only after 11:25 IST is posted straight away.
+data/schedule/<post_on>-noon.json; the Make scenario "QuizNova timer" posts that file at about 12:25 IST.
+One queued video per day. An item for today found only after 12:25 IST is posted straight away.
 """
 import glob, json, os, subprocess, sys, datetime, urllib.request
 
@@ -20,7 +20,7 @@ os.makedirs("data/schedule", exist_ok=True)
 for path in sorted(glob.glob("data/queue/*.json")):
     q = json.load(open(path))
     day = q.get("post_on", "")
-    slot = f"data/schedule/{day}-late.json"
+    slot = f"data/schedule/{day}-noon.json"
     if day < today or release_exists(q["tag"]):
         continue
     if os.path.exists(slot):
@@ -31,10 +31,10 @@ for path in sorted(glob.glob("data/queue/*.json")):
     payload = dict(video_url=f"https://github.com/{repo}/releases/download/{q['tag']}/quiz.mp4", title=q["title"],
                    description=q["description"], ig_caption=q["ig_caption"], privacy=q["privacy"],
                    platforms=q.get("platforms", "both"))
-    if day == today and now_ist.strftime("%H:%M") >= "11:25":
+    if day == today and now_ist.strftime("%H:%M") >= "12:25":
         if not hook: sys.exit("MAKE_YT_WEBHOOK secret is not set")
         req = urllib.request.Request(hook, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         print("late, posting now:", urllib.request.urlopen(req, timeout=120).read().decode())
     else:
         json.dump(payload, open(slot, "w"), indent=1, ensure_ascii=False)
-        print(f"{q['tag']} scheduled for 11:25 IST on {day} ({payload['platforms']})")
+        print(f"{q['tag']} scheduled for 12:25 IST on {day} ({payload['platforms']})")

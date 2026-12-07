@@ -70,6 +70,15 @@ def build_quiz(d):
                      ig_caption=q["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                      privacy="public", platforms=platforms(q["category"])), tag)
 
+# dates listed in data/rebuild.txt are rebuilt once (old release deleted), e.g. after a change to how videos look
+rb = "data/rebuild.txt"
+if os.path.exists(rb):
+    for line in open(rb).read().split():
+        for tag in (f"quiz-{line}", f"puzzle-{line}"):
+            if release_exists(tag):
+                subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--yes", "--cleanup-tag"], check=True); print("deleted", tag, "to rebuild")
+    os.remove(rb)
+
 built = []
 for d in (today, today + datetime.timedelta(days=1)):
     if release_exists(f"quiz-{d}") or release_exists(f"puzzle-{d}"):
