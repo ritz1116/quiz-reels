@@ -4,7 +4,8 @@ import os
 from kit import *
 K = int(os.environ.get("PUZZLE_K", "0"))
 
-BG = make_bg((88, 36, 120), (22, 10, 40))
+BG = make_bg(*[((34, 40, 92), (12, 14, 36)), ((88, 36, 120), (22, 10, 40)), ((14, 84, 96), (6, 28, 36)), ((120, 40, 40), (34, 10, 14)),
+               ((20, 90, 60), (6, 30, 20)), ((60, 60, 70), (14, 14, 20))][K % 6])  # a different colour every video
 SETS = [  # (category, title word, rounds); the last round has no answer on screen: it is left for the comments
     ("GUESS THE COUNTRY", "country", [("🍕🍝🛵", "Italy"), ("🦘🐨🏄", "Australia"), ("🍣🗻🌸", "Japan"), ("🌮🌵🎺", "Mexico"), ("🍁🏒🫎", "Canada"), ("🧀🍫⌚", "Switzerland")]),
     ("GUESS THE WORD", "word", [("🌲🍎", "Pineapple"), ("🐄👦", "Cowboy"), ("⭐🐟", "Starfish"), ("🧈🦋", "Butterfly"), ("🌙💡", "Moonlight"), ("🐶🏠", "Doghouse")]),

@@ -239,7 +239,14 @@ def main(quiz_path, out_dir):
     assert len(quiz["questions"]) in (5, 10) and all(len(q["options"]) == 3 for q in quiz["questions"]), "need 5 or 10 questions x 3 options"
     nar, ev, total = narrate(quiz)
     json.dump(dict(events=ev, total=total), open(os.path.join(out_dir, "timings.json"), "w"), indent=1)
-    ws = Worksheet(quiz, ev)
+    # the look changes every day: the scrolling worksheet, or one of four one-question-per-screen styles
+    day = _dt.date.fromisoformat(os.environ["QUIZ_DATE"]) if os.environ.get("QUIZ_DATE") else _dt.date.today()
+    style = os.environ.get("QUIZ_STYLE") or ["worksheet", "show", "neon", "chalk", "pop"][(day.toordinal() // 2) % 5]  # quiz days are every other day
+    if style == "worksheet": ws = Worksheet(quiz, ev)
+    else:
+        from stage_styles import Stage
+        ws = Stage(quiz, ev, style, font, SANS, wrap)
+    print("style:", style)
     wav = os.path.join(out_dir, "mix.wav"); mix_audio(nar, ev, total, wav)
     silent = os.path.join(out_dir, "video.tmp.mp4"); final = os.path.join(out_dir, "quiz.mp4")
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
