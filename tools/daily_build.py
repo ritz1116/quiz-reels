@@ -3,7 +3,7 @@
 Three slots a day, each posted by the Make scenario "QuizNova timer" from data/schedule/<date>-<slot>.json:
   am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
   noon 12:25  a queued video if data/queue has one for that date, else a hard Find it puzzle          -> puzzle-<date>
-  eve  19:25  Find it speed round (5 emoji levels, 4 seconds each)                                    -> speed-<date>
+  (eve 19:25: unused since 9 Dec)
 For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
 import datetime, json, os, subprocess, sys, urllib.request
@@ -123,6 +123,5 @@ for d in (today, today + datetime.timedelta(days=1)):
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
         build_puzzle(d, *puzzle_for(d)); built.append(f"{d} puzzle")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
-    if not release_exists(f"speed-{d}") and not too_late(d, "eve"):
-        build_puzzle(d, "findit.py", (d - PUZZLE_START).days, speed=True); built.append(f"{d} speed round")
+    # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
 print("built:", built or "nothing")
