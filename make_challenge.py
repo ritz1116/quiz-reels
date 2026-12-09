@@ -415,7 +415,121 @@ class Stop(Hunt):
 class Match(Stop): kind = "match"
 
 
-TEMPLATES = {"odd": Odd, "count": Count, "track": Track, "hunt": Hunt, "fit": Stop, "match": Match}
+class Ring(Base):
+    """'CAN YOU STOP THIS?': a car loops through the sky drawing a red trail; pause it inside the gold ring.
+    3 rounds, each faster; the ring is only a few frames wide in round 3. Street scene, no title card."""
+    HOOK, REVEAL, OUTRO = 0.0, 0.0, 3.2
+    LOOPS = [(5.0, "ROUND 1 of 3"), (3.6, "ROUND 2 of 3"), (2.6, "ROUND 3 of 3")]
+    REV_LEN = 2.2
+    SKIES = [((70, 150, 235), (190, 225, 250)), ((255, 140, 90), (255, 210, 150)), ((24, 30, 80), (80, 70, 140)), ((110, 190, 240), (230, 245, 255))]
+    CARS = [(40, 110, 230), (230, 50, 50), (250, 190, 30), (30, 170, 110), (150, 70, 220)]
+
+    def setup(self):
+        r = self.rng
+        self.sky = self.SKIES[r.randrange(len(self.SKIES))]; self.car_col = self.CARS[r.randrange(len(self.CARS))]
+        self.bg = self.scene()
+        self.rounds = []
+        for k, (loop, label) in enumerate(self.LOOPS):
+            P = [r.uniform(0, 6.28) for _ in range(4)]; ax, ay = r.uniform(250, 330), r.uniform(200, 260)
+            bx, by = r.uniform(60, 120), r.uniform(60, 110)
+            path = lambda u, P=P, ax=ax, ay=ay, bx=bx, by=by: (W / 2 + ax * math.sin(2 * math.pi * u + P[0]) + bx * math.sin(4 * math.pi * u + P[1]),
+                                                              760 + ay * math.sin(2 * math.pi * u * 1 + P[2]) * math.cos(2 * math.pi * u + P[3]) * 1.3 + by * math.sin(6 * math.pi * u))
+            tm = round(loop * r.uniform(0.45, 0.85), 2)
+            self.rounds.append(dict(loop=loop, label=label, path=path, tm=tm, ring=path(tm / loop)))
+        self.play_len = sum(R["loop"] + self.REV_LEN for R in self.rounds)
+        self.hook_line = "CAN YOU STOP THIS?"; self.hook_sub = "pause it inside the ring"
+        self.answer = " / ".join(f"{R['tm']:.2f}s" for R in self.rounds)
+
+    def scene(self):
+        t = np.linspace(0, 1, H)[:, None, None]; c1, c2 = np.array(self.sky[0]), np.array(self.sky[1])
+        im = Image.fromarray(((c1 * (1 - t) + c2 * t) * np.ones((1, W, 1))).astype(np.uint8)).convert("RGBA")
+        night = self.sky[0][2] > 70 and self.sky[0][0] < 40
+        cl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); cd = ImageDraw.Draw(cl)
+        for _ in range(9):
+            x, y, s = self.rng.uniform(-100, W), self.rng.uniform(250, 1250), self.rng.uniform(70, 150)
+            for j in range(4): cd.ellipse((x + j * s * 0.6, y - s * 0.3 * (j % 2), x + j * s * 0.6 + s * 1.3, y + s * 0.7), fill=(255, 255, 255, 60 if night else 150))
+        im = Image.alpha_composite(im, cl.filter(ImageFilter.GaussianBlur(14)))
+        d = ImageDraw.Draw(im); hz = 1380
+        d.rectangle((0, hz, W, H), fill=(96, 160, 70, 255))                                   # grass
+        d.polygon([(W / 2 - 60, hz), (W / 2 + 60, hz), (W + 200, H), (-200, H)], fill=(120, 124, 132, 255))  # road
+        for k in range(7):                                                                   # centre dashes
+            y0 = hz + (k / 7) ** 1.6 * (H - hz); y1 = hz + ((k + 0.5) / 7) ** 1.6 * (H - hz); w0 = 4 + 26 * (y0 - hz) / (H - hz)
+            d.polygon([(W / 2 - w0, y0), (W / 2 + w0, y0), (W / 2 + w0 * 1.3, y1), (W / 2 - w0 * 1.3, y1)], fill=(250, 210, 60, 255))
+        for side in (-1, 1):                                                                 # houses
+            for k in range(3):
+                hw, hh = 170 - k * 40, 230 - k * 55; x = (W / 2 + side * (300 + 170 * (2 - k))) - hw / 2
+                y = hz + 40 - k * 25 - hh; col = [(214, 120, 90), (236, 230, 220), (110, 150, 200)][(k + (side > 0)) % 3]
+                d.rectangle((x, y, x + hw, y + hh), fill=col + (255,))
+                d.polygon([(x - 12, y), (x + hw / 2, y - hh * 0.4), (x + hw + 12, y)], fill=(70, 60, 70, 255))
+                for wy in range(2):
+                    for wx in range(2):
+                        d.rectangle((x + hw * (0.2 + 0.4 * wx), y + hh * (0.2 + 0.35 * wy), x + hw * (0.42 + 0.4 * wx), y + hh * (0.42 + 0.35 * wy)),
+                                    fill=(255, 230, 150, 255) if night else (60, 90, 130, 255))
+        return im.convert("RGB")
+
+    def car(self, ov, x, y, ang):
+        c = Image.new("RGBA", (130, 80), (0, 0, 0, 0)); cd = ImageDraw.Draw(c)
+        for wx in (22, 88):
+            for wy in (6, 62): cd.rounded_rectangle((wx, wy, wx + 22, wy + 14), 5, fill=(25, 25, 30, 255))
+        cd.rounded_rectangle((8, 14, 122, 66), 20, fill=self.car_col + (255,), outline=(20, 20, 30, 255), width=4)
+        cd.rounded_rectangle((70, 22, 100, 58), 8, fill=(170, 220, 255, 255)); cd.rounded_rectangle((24, 24, 46, 56), 6, fill=(140, 190, 230, 255))
+        c = c.rotate(-math.degrees(ang), expand=True, resample=Image.BICUBIC)
+        ov.alpha_composite(c, (int(x - c.width / 2), int(y - c.height / 2)))
+
+    def starts(self):
+        out, t = [], self.t_play
+        for R in self.rounds: out.append(t); t += R["loop"] + self.REV_LEN
+        return out
+    def swoosh_times(self): return self.starts()
+    def ding_times(self): return [s + R["loop"] for s, R in zip(self.starts(), self.rounds)]
+
+    def title(self, d, a=255):
+        f = font(SANS, 92, 800); txt = self.hook_line
+        while f.getlength(txt) > W - 100: f = font(SANS, f.size - 4, 800)
+        d.text((W // 2 + 6, 176), txt, font=f, fill=(150, 20, 20, a), anchor="mm")
+        d.text((W // 2, 170), txt, font=f, fill=(255, 214, 40, a), anchor="mm", stroke_width=6, stroke_fill=(200, 30, 30, a))
+
+    def frame(self, t):
+        im = self.bg.convert("RGBA"); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+        if t >= self.t_out:
+            u = ease((t - self.t_out) / 0.4); a = int(255 * u)
+            d.rectangle((0, 0, W, H), fill=(10, 12, 34, int(225 * u)))
+            d.text((W // 2, 700), "Did you stop it?", font=font(SANS, 100, 800), fill=WHITE + (a,), anchor="mm")
+            d.text((W // 2, 850), "Comment your 3 times", font=font(SANS, 64, 800), fill=(255, 214, 40, a), anchor="mm")
+            d.text((W // 2, 950), "Round 3 beats almost everyone", font=font(SANS, 46, 600), fill=MUTE + (a,), anchor="mm")
+            d.text((W // 2, 1150), "FOLLOW QUIZNOVA", font=font(SANS, 70, 800), fill=WHITE + (a,), anchor="mm")
+            return Image.alpha_composite(im, ov).convert("RGB")
+        st = self.starts(); i = max(k for k in range(3) if t >= st[k]); R = self.rounds[i]; lt = t - st[i]
+        self.title(d)
+        d.rounded_rectangle((W // 2 - 170, 250, W // 2 + 170, 310), 30, fill=(255, 255, 255, 230))
+        d.text((W // 2, 280), R["label"], font=font(SANS, 34, 800), fill=(30, 30, 50, 255), anchor="mm")
+        live = lt < R["loop"]; tt = min(lt, R["tm"]) if not live else lt
+        if not live: tt = R["tm"]
+        # trail
+        n = max(2, int(tt / R["loop"] * 240)); pts = [R["path"](tt / R["loop"] * j / n) for j in range(n + 1)]
+        d.line(pts, fill=(230, 30, 40, 255), width=12, joint="curve")
+        # ring
+        rx, ry = R["ring"]; pul = 1 + 0.06 * math.sin(t * 10)
+        col = (60, 230, 120) if not live else (255, 214, 40); rr = 62 * pul
+        d.ellipse((rx - rr, ry - rr, rx + rr, ry + rr), outline=(30, 30, 30, 160), width=18)
+        d.ellipse((rx - rr, ry - rr, rx + rr, ry + rr), outline=col + (255,), width=12)
+        # car, pointing along the path
+        u = tt / R["loop"]; x, y = R["path"](u); x2, y2 = R["path"](u + 0.004)
+        self.car(ov, x, y, math.atan2(y2 - y, x2 - x))
+        d = ImageDraw.Draw(ov)
+        d.text((W // 2, 1290), f"{tt:0.2f}s", font=font(SANS, 110, 800), fill=WHITE + (255,), anchor="mm", stroke_width=6, stroke_fill=(20, 20, 40, 255))
+        if not live:
+            v = ease((lt - R["loop"]) / 0.3)
+            d.rounded_rectangle((150, 1460, W - 150, 1580), 40, fill=(60, 200, 110, int(240 * v)))
+            d.text((W // 2, 1520), f"PERFECT STOP: {R['tm']:.2f}s", font=font(SANS, 56, 800), fill=WHITE + (int(255 * v),), anchor="mm")
+        elif t < 2.4:
+            v = min(1.0, t / 0.25, (2.4 - t) / 0.3)
+            d.rounded_rectangle((120, 1460, W - 120, 1580), 40, fill=(255, 255, 255, int(235 * v)))
+            d.text((W // 2, 1520), "Pause it inside the ring", font=font(SANS, 56, 800), fill=(30, 30, 50, int(255 * v)), anchor="mm")
+        return Image.alpha_composite(im, ov).convert("RGB")
+
+
+TEMPLATES = {"ring": Ring, "odd": Odd, "count": Count, "track": Track, "hunt": Hunt, "fit": Stop, "match": Match}
 
 
 def render(kind, seed, out_dir, preview=False):
@@ -423,7 +537,9 @@ def render(kind, seed, out_dir, preview=False):
     ch = TEMPLATES[kind](seed)
     if preview:
         pts = (("a", ch.t_play + 0.5), ("b", ch.t_play + ch.play_len - 1.2), ("c", ch.t_rev + 1.5))
-        if isinstance(ch, Stop):
+        if isinstance(ch, Ring):
+            st = ch.starts(); pts = (("a", 1.2), ("b", st[1] + 1.8), ("c", st[2] + ch.rounds[2]["loop"] + 0.8), ("d", ch.t_out + 1.2))
+        elif isinstance(ch, Stop):
             st = ch.starts(); pts = (("a", 1.0), ("b", st[1] + ch.rounds[1]["tm"] - 0.1), ("c", st[2] + ch.ROUND_LEN + 1), ("d", ch.t_out + 1.5))
         for name, t in pts:
             ch.frame(t).save(os.path.join(out_dir, f"{kind}_{name}.png"))
