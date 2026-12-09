@@ -1,10 +1,10 @@
-"""Build the day's 07:55 post a day ahead, so GitHub's late timer no longer decides when it posts.
+"""Build each day's posts a day ahead, so GitHub's late timer no longer decides when they post.
 
-For today and tomorrow (India time), if nothing is built for that date yet:
-  - quiz days: generate the quiz (Google Sheet rows for that date, else auto-generated), render it, release quiz-<date>;
-  - puzzle days (every other day from 9 Dec, alternating Find it / Emoji): render the puzzle, release puzzle-<date>;
-  then write data/schedule/<date>-am.json. The Make scenario "QuizNova timer 07:55" posts that file at 07:55 IST.
-If today's post is only built after 07:55 IST (Make already looked), it is posted straight away instead.
+Three slots a day, each posted by the Make scenario "QuizNova timer" from data/schedule/<date>-<slot>.json:
+  am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
+  noon 12:25  a queued video if data/queue has one for that date, else a puzzle (Find it / Emoji, alternating) -> puzzle-<date>
+  eve  19:25  the 'Can you stop this?' challenge                                                  -> challenge-<date>
+For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
 import datetime, json, os, subprocess, sys, urllib.request
 
@@ -12,7 +12,7 @@ repo = os.environ["GITHUB_REPOSITORY"]
 hook = os.environ.get("MAKE_YT_WEBHOOK", "")
 now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
 today = now.date()
-PUZZLE_START = datetime.date(2026, 12, 9)   # from here, every other day posts a puzzle instead of the sheet quiz
+PUZZLE_START = datetime.date(2026, 12, 10)  # puzzles move to the 12:25 slot: one every day, alternating Find it / Emoji
 
 def release_exists(tag):
     return subprocess.run(["gh", "release", "view", tag, "--repo", repo], capture_output=True).returncode == 0
@@ -24,20 +24,41 @@ def platforms(category):
     return "both"
 
 def puzzle_for(d):
-    """None on quiz days; else (script, K): puzzle days alternate Find it / Emoji, K picks fresh content."""
-    if d < PUZZLE_START or (d - PUZZLE_START).days % 2: return None
-    n = (d - PUZZLE_START).days // 2
-    # Find it #0 (panda / 69 / Q) was posted by hand on 6 Dec, so the automatic Find it series starts at #1
-    return ("findit.py", n // 2 + 1) if n % 2 == 0 else ("emojiguess.py", n // 2)
+    """(script, K): Find it and Emoji alternate daily; K picks fresh content (Find it #0 and #1 were posted on 6 and 9 Dec)."""
+    n = (d - PUZZLE_START).days
+    return ("findit.py", n // 2 + 2) if n % 2 == 0 else ("emojiguess.py", n // 2)
 
-def schedule(d, payload, tag):
-    if d == today and now.strftime("%H:%M") >= "07:55":
+SLOTS = {"am": "07:55", "noon": "12:25", "eve": "19:25"}
+
+def queued_for(d):
+    import glob
+    return any(json.load(open(f)).get("post_on") == str(d) for f in glob.glob("data/queue/*.json"))
+
+def schedule(d, payload, tag, slot="am"):
+    if d == today and now.strftime("%H:%M") >= SLOTS[slot]:
         req = urllib.request.Request(hook, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         print("late build, posting now:", urllib.request.urlopen(req, timeout=120).read().decode())
     else:
         os.makedirs("data/schedule", exist_ok=True)
-        json.dump(payload, open(f"data/schedule/{d}-am.json", "w"), indent=1, ensure_ascii=False)
-        print(f"{tag} scheduled for 07:55 IST on {d} ({payload['platforms']})")
+        json.dump(payload, open(f"data/schedule/{d}-{slot}.json", "w"), indent=1, ensure_ascii=False)
+        print(f"{tag} scheduled for {SLOTS[slot]} IST on {d} ({payload['platforms']})")
+
+def too_late(d, slot):
+    """today's slot more than 3 hours gone: skip it rather than post at a bad time"""
+    if d != today: return False
+    h, m = map(int, SLOTS[slot].split(":"))
+    return now > datetime.datetime.combine(today, datetime.time(h, m)) + datetime.timedelta(hours=3)
+
+def build_challenge(d):
+    tag = f"challenge-{d}"; out = os.path.abspath(f"out/ch-{d}")
+    subprocess.run([sys.executable, "make_challenge.py", "ring", str(d.toordinal()), out], check=True)
+    m = json.load(open(f"{out}/meta.json"))
+    subprocess.run(["gh", "release", "create", tag, f"{out}/challenge.mp4", "--repo", repo, "--title", tag, "--notes", f"Can you stop this? Perfect stops: {m['answer']}"], check=True)
+    cap = "Can you stop the car inside the ring? 🚗💨 3 rounds, each one faster.\n\nComment your 3 times 👇 Round 3 beats almost everyone!"
+    tags = "#canyoustopthis #challenge #reactiontest #braingames #quiznova"
+    schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/challenge.mp4", title="Can You Stop This? Only 1 in 50 Can #Shorts",
+                     description=cap + "\n\n" + tags + "\n\nNew challenge every day - subscribe to QuizNova!",
+                     ig_caption=cap + "\n\nFollow @itsquiznova for a new challenge every day!\n\n" + tags, privacy="public", platforms="both"), tag, "eve")
 
 def build_puzzle(d, script, k):
     tag = f"puzzle-{d}"; out = os.path.abspath(f"out/{d}")
@@ -49,7 +70,7 @@ def build_puzzle(d, script, k):
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
                      description=m["caption"] + "\n\n" + tags + "\n\nNew brain teaser every other day - subscribe to QuizNova!",
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
-                     privacy="public", platforms="both"), tag)
+                     privacy="public", platforms="both"), tag, "noon")
 
 def build_quiz(d):
     tag = f"quiz-{d}"; out = f"out/{d}"; os.makedirs(out, exist_ok=True)
@@ -81,10 +102,10 @@ if os.path.exists(rb):
 
 built = []
 for d in (today, today + datetime.timedelta(days=1)):
-    if release_exists(f"quiz-{d}") or release_exists(f"puzzle-{d}"):
-        print(d, "already built"); continue
-    pz = puzzle_for(d)
-    if pz: build_puzzle(d, *pz)
-    else: build_quiz(d)
-    built.append(str(d))
+    if not release_exists(f"quiz-{d}") and not too_late(d, "am"):
+        build_quiz(d); built.append(f"{d} quiz")
+    if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
+        build_puzzle(d, *puzzle_for(d)); built.append(f"{d} puzzle")
+    if not release_exists(f"challenge-{d}") and not too_late(d, "eve"):
+        build_challenge(d); built.append(f"{d} challenge")
 print("built:", built or "nothing")

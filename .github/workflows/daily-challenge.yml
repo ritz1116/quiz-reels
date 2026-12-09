@@ -1,9 +1,7 @@
 # Evening "pause at the perfect moment" Short: renders locally (no API cost), releases it, posts via Make to YouTube/Facebook/Instagram.
 name: daily-challenge
+# Retired on 9 Dec: the evening challenge is now built a day ahead by tools/daily_build.py and posted at 19:25 by the Make timer.
 on:
-  schedule:
-    - cron: "0 14 * * *"       # 19:30 IST
-    - cron: "40 14,15 * * *"   # backups ~20:10 and ~21:10 IST (skipped if today's release exists)
   workflow_dispatch:
 permissions:
   contents: write

@@ -241,8 +241,8 @@ def main(quiz_path, out_dir):
     json.dump(dict(events=ev, total=total), open(os.path.join(out_dir, "timings.json"), "w"), indent=1)
     # the look changes every day: the scrolling worksheet, or one of four one-question-per-screen styles
     day = _dt.date.fromisoformat(os.environ["QUIZ_DATE"]) if os.environ.get("QUIZ_DATE") else _dt.date.today()
-    n = day.toordinal() // 2  # quiz days are every other day: every second quiz is the worksheet (about twice a week), the rest rotate
-    style = os.environ.get("QUIZ_STYLE") or ("worksheet" if n % 2 == 0 else ["show", "neon", "chalk", "pop"][(n // 2 + 2) % 4])
+    # a quiz every day: the worksheet on Mondays and Thursdays, the four one-question-per-screen looks rotate on the other days
+    style = os.environ.get("QUIZ_STYLE") or ("worksheet" if day.weekday() in (0, 3) else ["show", "neon", "chalk", "pop"][day.toordinal() % 4])
     if style == "worksheet": ws = Worksheet(quiz, ev)
     else:
         from stage_styles import Stage

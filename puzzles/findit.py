@@ -5,10 +5,10 @@ from kit import *
 
 K = int(os.environ.get("PUZZLE_K", "0"))   # puzzle number: picks the level set, so no two videos repeat
 random.seed(1000 + K)
-EASY = [("🐨", "🐼"), ("🍅", "🍎"), ("🐶", "🐱"), ("🌕", "🌝"), ("🚗", "🚕"), ("🍩", "🥯"), ("🐸", "🐢"), ("🌸", "🌺"),
-        ("🍋", "🍌"), ("🐧", "🐦"), ("🚌", "🚎"), ("🐝", "🐞"), ("🍇", "🫐"), ("⭐", "🌟"), ("🐟", "🐠"), ("🍓", "🍒"), ("🦁", "🐯"), ("🍊", "🍑")]
-MED = [("96", "69"), ("18", "81"), ("52", "25"), ("38", "83"), ("71", "17"), ("66", "99"), ("16", "61"), ("58", "85"), ("23", "32"), ("47", "74")]
-HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("M", "N"), ("6", "8"), ("S", "5")]
+EASY = [("😀", "😃"), ("🙂", "😊"), ("😐", "😑"), ("🍏", "🍐"), ("🐭", "🐹"), ("💙", "💜"), ("🔴", "🟠"), ("🟦", "🟪"),
+        ("🍊", "🍑"), ("🐨", "🐼"), ("🌕", "🌝"), ("🐶", "🐕")]
+MED = [("869", "896"), ("181", "118"), ("525", "552"), ("606", "609"), ("717", "771"), ("383", "338"), ("959", "995"), ("242", "224")]
+HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("6", "8")]
 e, m, h = EASY[K % len(EASY)], MED[K % len(MED)], HARD[(K * 3) % len(HARD)]
 BG = make_bg(*[((34, 40, 92), (12, 14, 36)), ((88, 36, 120), (22, 10, 40)), ((14, 84, 96), (6, 28, 36)), ((120, 40, 40), (34, 10, 14)),
                ((20, 90, 60), (6, 30, 20)), ((60, 60, 70), (14, 14, 20))][K % 6])  # a different colour every video
@@ -16,9 +16,9 @@ GX0, GX1, GY0, GY1 = 60, 1020, 430, 1600
 ORANGE = (255, 150, 60)
 
 LEVELS = [  # kind, crowd, odd, cols, rows, size, search seconds, label
-    ("emoji", e[0], e[1], 7, 9, 104, 6, "Find the " + e[1]),
-    ("text", m[0], m[1], 8, 11, 66, 7, "Find the " + m[1]),
-    ("text", h[0], h[1], 10, 14, 64, 8, "Find the " + h[1]),
+    ("emoji", e[0], e[1], 8, 11, 90, 5, "Find the " + e[1]),
+    ("text", m[0], m[1], 7, 14, 58, 6, "Find the " + m[1]),
+    ("text", h[0], h[1], 12, 17, 52, 6, "Find the " + h[1]),
 ]
 T = []; t = 0.0
 for L in LEVELS:
@@ -90,7 +90,7 @@ def frame(t):
         a = min(ease(seg(t, 0.15, 0.4)), ease(seg(2.6 - t, 0, 0.3)))
         ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
         od.rounded_rectangle((110, 1730, 970, 1850), 30, fill=A((255, 201, 74), a))
-        text_c(od, 1752, "Only 1 in 20 find all 3", F('ExtraBold', 60), A((20, 20, 40), a))
+        text_c(od, 1752, "Only 1 in 50 find all 3", F('ExtraBold', 60), A((20, 20, 40), a))
         img.alpha_composite(ov)
     return fade(img, t, TOTAL, fin=0.01, fout=0.01)
 
@@ -109,8 +109,8 @@ def end_frame(u):
     return out
 
 FIRST = frame(0.5)
-META = dict(title="Find the Odd One Out: Only 1 in 20 Get All 3 #Shorts",
-            caption=f"Only 1 in 20 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
+META = dict(title="Find the Odd One Out: Only 1 in 50 Get All 3 #Shorts",
+            caption=f"Only 1 in 50 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
             hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"])
 if __name__ == "__main__":
     if sys.argv[1:] == ["preview"]:

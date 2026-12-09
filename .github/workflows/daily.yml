@@ -7,7 +7,7 @@ on:
     - cron: "43 8,14 * * *"      # extra tries; a quiz already built is never rebuilt
   workflow_dispatch:
   push:
-    paths: [".github/workflows/daily.yml", "tools/daily_build.py", "puzzles/**"]
+    paths: [".github/workflows/daily.yml", "tools/daily_build.py", "puzzles/**", "make_challenge.py"]
 permissions:
   contents: write
 concurrency: daily-quiz
