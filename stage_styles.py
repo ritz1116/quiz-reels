@@ -31,7 +31,7 @@ def back(u): u = max(0.0, min(1.0, u)); c = 1.7; return 1 + (c + 1) * (u - 1) **
 
 class Stage:
     def __init__(self, quiz, events, style, font, SANS, wrap):
-        self.qs, self.ev, self.S, self.name = quiz["questions"], events, STYLES[style], style
+        self.quiz = quiz; self.qs, self.ev, self.S, self.name = quiz["questions"], events, STYLES[style], style
         self.cat = quiz["category"]; self.font, self.SANS, self.wrap = font, SANS, wrap
         self.qstarts = [e["start"] for e in events if e["kind"] == "question"]
         self.bg = self.make_bg()
@@ -135,7 +135,10 @@ class Stage:
             y = H - 330
             d.rounded_rectangle((80, y, W - 80, y + 170), 40, fill=S["chip"] + (int(245 * a),))
             d.text((W / 2, y + 62), f"Only 1 in 10 score {n}/{n}", font=self.F(62, 800), fill=S["chiptext"] + (int(255 * a),), anchor="mm")
-            d.text((W / 2, y + 128), "answer before the timer runs out", font=self.F(38, 600), fill=S["chiptext"] + (int(230 * a),), anchor="mm")
+            parts = [x for x in (self.quiz.get("day_line"), self.quiz.get("prev_line")) if x] or ["answer before the timer runs out"]
+            sub = parts[0] if t < 1.4 or len(parts) == 1 else parts[1]; f = self.F(38, 600)
+            while f.getlength(sub) > W - 200 and f.size > 26: f = self.F(f.size - 2, 600)
+            d.text((W / 2, y + 128), sub, font=f, fill=S["chiptext"] + (int(230 * a),), anchor="mm")
         return Image.alpha_composite(im, ov).convert("RGB")
 
     def ranks(self, d, ov, u):

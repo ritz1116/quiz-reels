@@ -3,7 +3,7 @@
 Three slots a day, each posted by the Make scenario "QuizNova timer" from data/schedule/<date>-<slot>.json:
   am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
   noon 12:25  a queued video if data/queue has one for that date, else a hard Find it puzzle          -> puzzle-<date>
-  (eve 19:25 'Can you stop this?' challenge: dropped on 9 Dec, the slot is unused)
+  eve  19:25  Find it speed round (5 emoji levels, 4 seconds each)                                    -> speed-<date>
 For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
 import datetime, json, os, subprocess, sys, urllib.request
@@ -12,6 +12,7 @@ repo = os.environ["GITHUB_REPOSITORY"]
 hook = os.environ.get("MAKE_YT_WEBHOOK", "")
 now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
 today = now.date()
+SERIES_START = datetime.date(2026, 12, 10)  # "Day 1 of 100 daily quizzes"
 PUZZLE_START = datetime.date(2026, 12, 10)  # puzzles move to the 12:25 slot: one every day, alternating Find it / Emoji
 
 def release_exists(tag):
@@ -59,9 +60,10 @@ def build_challenge(d):
                      description=cap + "\n\n" + tags + "\n\nNew challenge every day - subscribe to QuizNova!",
                      ig_caption=cap + "\n\nFollow @itsquiznova for a new challenge every day!\n\n" + tags, privacy="public", platforms="both"), tag, "eve")
 
-def build_puzzle(d, script, k):
-    tag = f"puzzle-{d}"; out = os.path.abspath(f"out/{d}")
-    subprocess.run([sys.executable, script], check=True, cwd="puzzles", env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k)))
+def build_puzzle(d, script, k, speed=False):
+    tag = f"{'speed' if speed else 'puzzle'}-{d}"; out = os.path.abspath(f"out/{tag}")
+    subprocess.run([sys.executable, script], check=True, cwd="puzzles",
+                   env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_MODE="speed" if speed else ""))
     m = json.load(open(f"{out}/meta.json"))
     note = f"{script} #{k}" + (f" - open answer: {m['open_answer']}" if m.get("open_answer") else "")
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag, "--notes", note], check=True)
@@ -69,13 +71,28 @@ def build_puzzle(d, script, k):
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
                      description=m["caption"] + "\n\n" + tags + "\n\nNew brain teaser every other day - subscribe to QuizNova!",
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
-                     privacy="public", platforms="both"), tag, "noon")
+                     privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 
 def build_quiz(d):
     tag = f"quiz-{d}"; out = f"out/{d}"; os.makedirs(out, exist_ok=True)
     env = dict(os.environ, QUIZ_DATE=str(d), QUIZ_RECORD="1", QUIZ_THEME=str(d.toordinal()),
                QUIZ_LAYOUT="card" if d.toordinal() % 2 == 0 else "list", QUIZ_TIGHT="1")
     subprocess.run([sys.executable, "generate_quiz.py", "--out", out], check=True, env=env)
+    # follow + comment hooks: day counter, Q10 left open (answered at the start of tomorrow's quiz), A/B/C caption
+    q = json.load(open(f"{out}/quiz.json")); n = len(q["questions"]); day_no = (d - SERIES_START).days + 1
+    q["open_last"] = n == 10
+    q["day_line"] = f"Day {day_no} of 100 daily quizzes"
+    try:
+        y = json.load(urllib.request.urlopen(f"https://github.com/{repo}/releases/download/quiz-{d - datetime.timedelta(days=1)}/quiz.json", timeout=30))
+        if y.get("open_last"):
+            lq = y["questions"][-1]; q["prev_line"] = f"Yesterday's Q10: {'ABC'[lq['answer']]}) {lq['options'][lq['answer']]}"
+    except Exception as ex: print("no previous quiz answer:", ex)
+    if q["open_last"]:
+        lq = q["questions"][-1]
+        opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
+        q["caption"] = (f"Day {day_no} of 100 🧠 Only 1 in 10 score 10/10.\n\nQ10: {lq['text']}\n{opts}\n\n"
+                        f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
+    json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
     q = json.load(open(f"{out}/quiz.json")); n = len(q["questions"])
     notes = [f"Category: {q['category']}", "", q["caption"], " ".join(q.get("hashtags") or []), ""]
@@ -94,7 +111,7 @@ def build_quiz(d):
 rb = "data/rebuild.txt"
 if os.path.exists(rb):
     for line in open(rb).read().split():
-        for tag in (f"quiz-{line}", f"puzzle-{line}"):
+        for tag in (f"quiz-{line}",):   # quizzes only: a puzzle slot file would still point at a deleted puzzle
             if release_exists(tag):
                 subprocess.run(["gh", "release", "delete", tag, "--repo", repo, "--yes", "--cleanup-tag"], check=True); print("deleted", tag, "to rebuild")
     os.remove(rb)
@@ -105,5 +122,7 @@ for d in (today, today + datetime.timedelta(days=1)):
         build_quiz(d); built.append(f"{d} quiz")
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
         build_puzzle(d, *puzzle_for(d)); built.append(f"{d} puzzle")
-    # the evening 'Can you stop this?' challenge was dropped on 9 Dec (build_challenge kept in case it comes back)
+    # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
+    if not release_exists(f"speed-{d}") and not too_late(d, "eve"):
+        build_puzzle(d, "findit.py", (d - PUZZLE_START).days, speed=True); built.append(f"{d} speed round")
 print("built:", built or "nothing")

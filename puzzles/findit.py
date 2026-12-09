@@ -6,7 +6,9 @@ from kit import *
 K = int(os.environ.get("PUZZLE_K", "0"))   # puzzle number: picks the level set, so no two videos repeat
 random.seed(1000 + K)
 EASY = [("😀", "😃"), ("🙂", "😊"), ("😐", "😑"), ("🍏", "🍐"), ("🐭", "🐹"), ("💙", "💜"), ("🔴", "🟠"), ("🟦", "🟪"),
-        ("🍊", "🍑"), ("🐨", "🐼"), ("🌕", "🌝"), ("🐶", "🐕")]
+        ("🍊", "🍑"), ("🐨", "🐼"), ("🌕", "🌝"), ("🐶", "🐕"), ("😗", "😙"), ("😺", "😸"), ("🐑", "🐏"), ("🍒", "🍓"),
+        ("🌲", "🌳"), ("🚙", "🚗"), ("🐳", "🐋"), ("🐔", "🐓"), ("😴", "😪"), ("😥", "😓"), ("🌖", "🌗"), ("🕐", "🕑"), ("🕒", "🕓")]
+SPEED = os.environ.get("PUZZLE_MODE") == "speed"   # evening variant: 5 emoji levels, 4 seconds each
 MED = [("869", "896"), ("181", "118"), ("525", "552"), ("606", "609"), ("717", "771"), ("383", "338"), ("959", "995"), ("242", "224")]
 HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("6", "8")]
 e, m, h = EASY[K % len(EASY)], MED[K % len(MED)], HARD[(K * 3) % len(HARD)]
@@ -20,6 +22,9 @@ LEVELS = [  # kind, crowd, odd, cols, rows, size, search seconds, label
     ("text", m[0], m[1], 7, 14, 58, 6, "Find the " + m[1]),
     ("text", h[0], h[1], 12, 17, 52, 6, "Find the " + h[1]),
 ]
+if SPEED:
+    rs = random.Random(5000 + K); picks = rs.sample(EASY, 5)
+    LEVELS = [("emoji", c, o, 8, 11, 90, 4, "Find the " + o) for c, o in picks]
 T = []; t = 0.0
 for L in LEVELS:
     T.append((t, t + L[6], t + L[6] + 2.2)); t += L[6] + 2.2
@@ -44,7 +49,7 @@ GRIDS = [build(L) for L in LEVELS]
 
 def label(d, img, y, s, font, fill, x=W / 2):
     """centre a line that may end with one emoji"""
-    if s[-1] == LEVELS[0][2][-1]:
+    if ord(s[-1]) > 0x2500:   # ends with an emoji
         txt = s[:-1].rstrip(); tw = d.textlength(txt, font=font) + 20 + 90; x0 = x - tw / 2
         d.text((x0, y), txt, font=font, fill=fill); paste_emoji(img, s[-1], x0 + d.textlength(txt, font=font) + 20 + 45, y + 48, 86)
     else: text_c(d, y, s, font, fill, x)
@@ -52,7 +57,7 @@ def label(d, img, y, s, font, fill, x=W / 2):
 def frame(t):
     img = BG.copy()
     if t >= END0: return end_frame(t - END0)
-    i = max(k for k in range(3) if t >= T[k][0]); s0, s1, s2 = T[i]; L = LEVELS[i]
+    i = max(k for k in range(len(LEVELS)) if t >= T[k][0]); s0, s1, s2 = T[i]; L = LEVELS[i]
     grid, (ox, oy, R) = GRIDS[i]
     lt = t - s0
     a_in = ease(seg(lt, 0, 0.3))
@@ -69,7 +74,7 @@ def frame(t):
     img.alpha_composite(g)
     d = ImageDraw.Draw(img)
     # header: level + target
-    spaced(d, 120, f"LEVEL {i + 1} OF 3", F('Bold', 40), YEL, sp=8)
+    spaced(d, 120, f"LEVEL {i + 1} OF {len(LEVELS)}", F('Bold', 40), YEL, sp=8)
     label(d, img, 185, L[7], F('ExtraBold', 92), CREAM)
     # timer bar
     rem = max(0.0, s1 - t); frac = rem / L[6]
@@ -90,7 +95,7 @@ def frame(t):
         a = min(ease(seg(t, 0.15, 0.4)), ease(seg(2.6 - t, 0, 0.3)))
         ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
         od.rounded_rectangle((110, 1730, 970, 1850), 30, fill=A((255, 201, 74), a))
-        text_c(od, 1752, "Only 1 in 50 find all 3", F('ExtraBold', 60), A((20, 20, 40), a))
+        text_c(od, 1752, f"Only 1 in 50 find all {len(LEVELS)}", F('ExtraBold', 60), A((20, 20, 40), a))
         img.alpha_composite(ov)
     return fade(img, t, TOTAL, fin=0.01, fout=0.01)
 
@@ -100,7 +105,7 @@ def end_frame(u):
     a = back(seg(u, 0, 0.45))
     text_c(d, 640, "How many did", F('ExtraBold', 100), A(CREAM, a))
     text_c(d, 760, "you find?", F('ExtraBold', 100), A(CREAM, a))
-    text_c(d, 930, "Comment your score /3", F('Bold', 64), A(YEL, eout(seg(u, 0.5, 0.9))))
+    text_c(d, 930, f"Comment your score /{len(LEVELS)}", F('Bold', 64), A(YEL, eout(seg(u, 0.5, 0.9))))
     text_c(d, 1040, "Tag a friend who'd miss level 3", F('Medium', 46), A(MUTE, eout(seg(u, 0.9, 1.3))))
     text_c(d, 1250, "↻ Watch again", F('Bold', 56), A(GREEN, eout(seg(u, 1.4, 1.8))))
     out = img.convert('RGB')
@@ -112,9 +117,13 @@ FIRST = frame(0.5)
 META = dict(title="Find the Odd One Out: Only 1 in 50 Get All 3 #Shorts",
             caption=f"Only 1 in 50 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
             hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"])
+if SPEED:
+    META = dict(title="Find It Speed Round: 5 Levels, 4 Seconds Each #Shorts",
+                caption=f"Speed round ⚡ 5 levels, 4 seconds each. Level 5: find the {LEVELS[-1][2]} 👀\n\nComment your score out of 5 👇 and tag the friend who'd get 5/5!",
+                hashtags=["#findit", "#speedround", "#brainteaser", "#puzzle", "#eyetest", "#quiznova"])
 if __name__ == "__main__":
     if sys.argv[1:] == ["preview"]:
-        for tt in (0.5, 7.0, 16.0, 26.0):
+        for tt in ((0.5, 5.0, 13.0, 24.0, T[-1][1] + 0.6) if SPEED else (0.5, 7.0, 16.0, 26.0)):
             frame(tt).convert('RGB').save(f'{D}/fi_{tt}.jpg', quality=85)
     else:
         ev = [('whoosh', s0) for s0, _, _ in T] + [('ding', s1) for _, s1, _ in T] + [('whoosh', END0)]

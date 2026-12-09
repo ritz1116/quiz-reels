@@ -56,10 +56,33 @@ def narrate(quiz):
     for i, q in enumerate(quiz["questions"]):
         add("question", q["text"], q=i); sil(0.2 if TIGHT else 0.3)
         ev.append(dict(kind="think", start=round(t[0], 3), end=round(t[0] + 2.0, 3), q=i)); sil(2.0)
-        add("answer", f"The answer is {q['options'][q['answer']]}!", q=i); sil(0.6 if TIGHT else 1.1)
+        last_open = quiz.get("open_last") and i == len(quiz["questions"]) - 1
+        if last_open:   # the last answer is not revealed: it opens tomorrow's quiz, a reason to comment and to follow
+            add("open", "Comment A, B or C! The answer is in tomorrow's quiz, so follow and don't miss it.", q=i); sil(1.0)
+        else:
+            add("answer", f"The answer is {q['options'][q['answer']]}!", q=i); sil(0.6 if TIGHT else 1.1)
     n = len(quiz["questions"]); words = {5: "five", 10: "ten"}[n]
-    add("outro", f"How many did you get? Comment your score out of {words}, and follow for a new quiz every day!"); sil(1.2)
+    if quiz.get("open_last"):
+        add("outro", f"How many did you get? Comment your score out of {words}, and your answer to the last one!"); sil(1.2)
+    else:
+        add("outro", f"How many did you get? Comment your score out of {words}, and follow for a new quiz every day!"); sil(1.2)
     return np.concatenate(chunks), ev, round(t[0], 3)
+
+def hook_sub(quiz, t):
+    """second line of the opening banner: 'Day N of 100 daily quizzes', then yesterday's last answer"""
+    parts = [x for x in (quiz.get("day_line"), quiz.get("prev_line")) if x] or ["answer before the timer runs out"]
+    return parts[0] if t < 1.4 or len(parts) == 1 else parts[1]
+
+def open_banner(im, t, ev, top=False):
+    """while the last question is left open: 'A, B or C? Answer in tomorrow's quiz'"""
+    e = next((e for e in ev if e["kind"] == "open"), None)
+    if not e or t < e["start"] or t > e["end"] + 1.0: return im
+    a = min(1.0, (t - e["start"]) / 0.3); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    y = 40 if top else H - 470   # the worksheet keeps the open question low on screen, so its banner goes on top
+    d.rounded_rectangle((70, y, W - 70, y + 210), radius=40, fill=(255, 196, 40, int(245 * a)))
+    d.text((W // 2, y + 65), "A, B or C? Comment it!", font=font(SANS, 68, 800), fill=(24, 20, 40, int(255 * a)), anchor="mm")
+    d.text((W // 2, y + 152), "Answer in tomorrow's quiz", font=font(SANS, 46, 700), fill=(24, 20, 40, int(235 * a)), anchor="mm")
+    return Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
 
 # ---------------- worksheet visuals ----------------
 _fc = {}
@@ -190,7 +213,9 @@ class Worksheet:
             ov3 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); o3 = ImageDraw.Draw(ov3)
             o3.rounded_rectangle((60, 40, W - 60, 225), radius=36, fill=INK + (int(240 * a),))
             o3.text((W // 2, 105), f"Only 1 in 10 score {n}/{n}", font=font(SANS, 66, 800), fill=PAPER + (int(255 * a),), anchor="mm")
-            o3.text((W // 2, 180), "answer before the timer runs out", font=font(SANS, 40, 600), fill=PAPER + (int(220 * a),), anchor="mm")
+            sub = hook_sub(self.quiz, t); fs = 40
+            while font(SANS, fs, 600).getlength(sub) > W - 180 and fs > 26: fs -= 2
+            o3.text((W // 2, 180), sub, font=font(SANS, fs, 600), fill=PAPER + (int(220 * a),), anchor="mm")
             im = Image.alpha_composite(im.convert("RGBA"), ov3).convert("RGB")
         return im
 
@@ -252,7 +277,7 @@ def main(quiz_path, out_dir):
     silent = os.path.join(out_dir, "video.tmp.mp4"); final = os.path.join(out_dir, "quiz.mp4")
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-c:v", "libx264", "-crf", "19", "-preset", "veryfast", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
-    for i in range(int(total * FPS)): p.stdin.write(ws.frame(i / FPS).tobytes())
+    for i in range(int(total * FPS)): p.stdin.write(open_banner(ws.frame(i / FPS), i / FPS, ev, top=style == "worksheet").tobytes())
     p.stdin.close(); assert p.wait() == 0, "ffmpeg video encode failed"
     tmp = os.path.join(out_dir, "quiz.tmp.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
