@@ -2,7 +2,8 @@
 
 Three slots a day, each posted by the Make scenario "QuizNova timer" from data/schedule/<date>-<slot>.json:
   am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
-  noon 12:25  a queued video if data/queue has one for that date, else a hard Find it puzzle          -> puzzle-<date>
+  noon 12:25  a queued video if data/queue has one for that date, else the puzzle rotation
+              (maths -> English -> science -> hard Find it; the last trap is answered in the next day's puzzle) -> puzzle-<date>
   (eve 19:25: unused since 9 Dec)
 For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
@@ -24,9 +25,15 @@ def platforms(category):
     if any(k in c for k in ("general knowledge", "current affairs")): return "yt"  # the reverse
     return "both"
 
+ROTATION_START = datetime.date(2026, 12, 11)
+
 def puzzle_for(d):
-    """Find it every day (Emoji puzzles dropped on 9 Dec); K picks fresh level pairs (Find it #0-#1 were posted on 6 and 9 Dec)."""
-    return "findit.py", (d - PUZZLE_START).days + 2
+    """12:25 rotation from 11 Dec: maths -> English -> science -> hard Find it, fresh content each time (K = series number).
+    Before that, Find it every day (Find it #0-#2 were posted 6, 9 and 10 Dec)."""
+    if d < ROTATION_START: return "findit.py", (d - PUZZLE_START).days + 2, ""
+    n = (d - ROTATION_START).days
+    kind = ["maths", "english", "science", "findit"][n % 4]
+    return ("findit.py", n // 4 + 3, "") if kind == "findit" else ("brain.py", n // 4, kind)
 
 SLOTS = {"am": "07:55", "noon": "12:25", "eve": "19:25"}
 
@@ -60,10 +67,16 @@ def build_challenge(d):
                      description=cap + "\n\n" + tags + "\n\nNew challenge every day - subscribe to QuizNova!",
                      ig_caption=cap + "\n\nFollow @itsquiznova for a new challenge every day!\n\n" + tags, privacy="public", platforms="both"), tag, "eve")
 
-def build_puzzle(d, script, k, speed=False):
+def build_puzzle(d, script, k, kind="", speed=False):
     tag = f"{'speed' if speed else 'puzzle'}-{d}"; out = os.path.abspath(f"out/{tag}")
+    prev = ""
+    try:  # yesterday's open puzzle is answered at the start of today's
+        pm = json.load(urllib.request.urlopen(f"https://github.com/{repo}/releases/download/puzzle-{d - datetime.timedelta(days=1)}/meta.json", timeout=30))
+        if pm.get("open_answer"): prev = f"Yesterday's answer: {pm['open_answer']}"
+    except Exception as ex: print("no previous puzzle answer:", ex)
     subprocess.run([sys.executable, script], check=True, cwd="puzzles",
-                   env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_MODE="speed" if speed else ""))
+                   env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND=kind, PUZZLE_PREV=prev,
+                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="speed" if speed else ""))
     m = json.load(open(f"{out}/meta.json"))
     note = f"{script} #{k}" + (f" - open answer: {m['open_answer']}" if m.get("open_answer") else "")
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag, "--notes", note], check=True)
@@ -121,7 +134,7 @@ for d in (today, today + datetime.timedelta(days=1)):
     if not release_exists(f"quiz-{d}") and not too_late(d, "am"):
         build_quiz(d); built.append(f"{d} quiz")
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
-        build_puzzle(d, *puzzle_for(d)); built.append(f"{d} puzzle")
+        script, k, kind = puzzle_for(d); build_puzzle(d, script, k, kind); built.append(f"{d} {kind or 'find it'} puzzle")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
     # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
 print("built:", built or "nothing")
