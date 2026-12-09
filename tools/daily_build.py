@@ -2,8 +2,8 @@
 
 Three slots a day, each posted by the Make scenario "QuizNova timer" from data/schedule/<date>-<slot>.json:
   am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
-  noon 12:25  a queued video if data/queue has one for that date, else a puzzle (Find it / Emoji, alternating) -> puzzle-<date>
-  eve  19:25  the 'Can you stop this?' challenge                                                  -> challenge-<date>
+  noon 12:25  a queued video if data/queue has one for that date, else a hard Find it puzzle          -> puzzle-<date>
+  (eve 19:25 'Can you stop this?' challenge: dropped on 9 Dec, the slot is unused)
 For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
 import datetime, json, os, subprocess, sys, urllib.request
@@ -24,9 +24,8 @@ def platforms(category):
     return "both"
 
 def puzzle_for(d):
-    """(script, K): Find it and Emoji alternate daily; K picks fresh content (Find it #0 and #1 were posted on 6 and 9 Dec)."""
-    n = (d - PUZZLE_START).days
-    return ("findit.py", n // 2 + 2) if n % 2 == 0 else ("emojiguess.py", n // 2)
+    """Find it every day (Emoji puzzles dropped on 9 Dec); K picks fresh level pairs (Find it #0-#1 were posted on 6 and 9 Dec)."""
+    return "findit.py", (d - PUZZLE_START).days + 2
 
 SLOTS = {"am": "07:55", "noon": "12:25", "eve": "19:25"}
 
@@ -106,6 +105,5 @@ for d in (today, today + datetime.timedelta(days=1)):
         build_quiz(d); built.append(f"{d} quiz")
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
         build_puzzle(d, *puzzle_for(d)); built.append(f"{d} puzzle")
-    if not release_exists(f"challenge-{d}") and not too_late(d, "eve"):
-        build_challenge(d); built.append(f"{d} challenge")
+    # the evening 'Can you stop this?' challenge was dropped on 9 Dec (build_challenge kept in case it comes back)
 print("built:", built or "nothing")
