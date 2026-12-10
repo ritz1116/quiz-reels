@@ -93,6 +93,26 @@ def open_banner(im, t, ev, top=False):
     d.text((W // 2, y + 152), "Answer in tomorrow's quiz", font=font(SANS, 46, 700), fill=(24, 20, 40, int(235 * a)), anchor="mm")
     return Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
 
+def game_banner(im, t, ev):
+    """QuizNova Live: during the closing score card, a strip sends viewers to the web game.
+    Drawn above the card (which starts at y=560 in every style), clear of Instagram's buttons and caption.
+    Gold on most backgrounds; dark with gold text when the background is itself gold (the "pop" look).
+    Visual only, so the video length does not change. Set QUIZ_GAME_BANNER=0 to turn it off."""
+    if os.environ.get("QUIZ_GAME_BANNER", "1") == "0": return im
+    e = next((e for e in ev if e["kind"] == "outro"), None)
+    if not e or t < e["start"]: return im
+    a = min(1.0, (t - e["start"]) / 0.4); y = 410; GOLD, DARK = (255, 196, 40), (24, 20, 40)
+    r, g, b = im.convert("RGB").crop((90, y, W - 90, y + 116)).resize((1, 1)).getpixel((0, 0))
+    fill, ink = (DARK, GOLD) if abs(r - GOLD[0]) + abs(g - GOLD[1]) + abs(b - GOLD[2]) < 150 else (GOLD, DARK)
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    msg = "Play today's game \u00b7 link in bio"; fs = 56
+    while font(SANS, fs, 800).getlength(msg) > W - 330 and fs > 34: fs -= 2
+    tw = font(SANS, fs, 800).getlength(msg); x0 = (W - tw - 56) / 2; cy = y + 58
+    d.rounded_rectangle((90, y, W - 90, y + 116), radius=58, fill=fill + (int(250 * a),))
+    d.polygon([(x0, cy - 20), (x0, cy + 20), (x0 + 34, cy)], fill=ink + (int(255 * a),))   # play triangle
+    d.text((x0 + 56, cy), msg, font=font(SANS, fs, 800), fill=ink + (int(255 * a),), anchor="lm")
+    return Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
+
 # ---------------- worksheet visuals ----------------
 _fc = {}
 def font(path, size, w):
@@ -286,7 +306,7 @@ def main(quiz_path, out_dir):
     silent = os.path.join(out_dir, "video.tmp.mp4"); final = os.path.join(out_dir, "quiz.mp4")
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-c:v", "libx264", "-crf", "19", "-preset", "veryfast", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
-    for i in range(int(total * FPS)): p.stdin.write(open_banner(ws.frame(i / FPS), i / FPS, ev, top=style == "worksheet").tobytes())
+    for i in range(int(total * FPS)): p.stdin.write(game_banner(open_banner(ws.frame(i / FPS), i / FPS, ev, top=style == "worksheet"), i / FPS, ev).tobytes())
     p.stdin.close(); assert p.wait() == 0, "ffmpeg video encode failed"
     tmp = os.path.join(out_dir, "quiz.tmp.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",

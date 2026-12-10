@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(HERE, "web")
 TAG = re.compile(r"^(quiz|trend)-(\d{4}-\d{2}-\d{2})(?:-(\d{4}))?$")   # skips quiz-extra-*, quiz-test-*
 KEEP = int(os.environ.get("WEB_KEEP", "60"))
+SKIP_TOPICS = re.compile(r"ramayan|mahabharat", re.I)   # not shown in the game (global audience)
 LAUNCH = os.environ.get("WEB_LAUNCH", "2026-11-26")   # QuizNova day 1; quiz numbers count days from here
 
 
@@ -44,7 +45,7 @@ def clean(q, tag, date, kind):
         a = x.get("answer")
         if x.get("text") and 2 <= len(opts) <= 4 and isinstance(a, int) and 0 <= a < len(opts):
             out.append({"text": str(x["text"]), "options": opts, "answer": a})
-    if len(out) < 3:
+    if len(out) < 3 or SKIP_TOPICS.search(str(q.get("category", ""))):
         return None
     return {"id": tag, "date": date, "kind": kind, "category": str(q.get("category") or "Quiz")[:40],
             "title": str(q.get("title") or ""), "questions": out}
