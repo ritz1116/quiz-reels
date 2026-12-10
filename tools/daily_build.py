@@ -86,6 +86,8 @@ def build_puzzle(d, script, k, kind="", speed=False):
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
                      privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 
+LONG_SKIP = {"2026-12-12"}  # that Saturday's long quiz was posted early, on 10 Dec
+
 def build_long(d):
     """weekend long quiz, YouTube only (kept under Make's 5 MB file limit by long_quiz.py)"""
     tag = f"long-{d}"; out = os.path.abspath(f"out/{tag}")
@@ -146,7 +148,7 @@ for d in (today, today + datetime.timedelta(days=1)):
         build_quiz(d); built.append(f"{d} quiz")
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
         script, k, kind = puzzle_for(d); build_puzzle(d, script, k, kind); built.append(f"{d} {kind or 'find it'} puzzle")
-    if d.weekday() in (5, 6) and not release_exists(f"long-{d}") and not too_late(d, "eve"):
+    if d.weekday() in (5, 6) and str(d) not in LONG_SKIP and not release_exists(f"long-{d}") and not too_late(d, "eve"):
         build_long(d); built.append(f"{d} long quiz")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
     # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
