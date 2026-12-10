@@ -42,11 +42,20 @@ def ensure_models():
     return os.path.join(MODEL_DIR, "kokoro-v1.0.onnx"), os.path.join(MODEL_DIR, "voices-v1.0.bin")
 
 # ---------------- narration + timings ----------------
-def narrate(quiz):
+def narrate(quiz, speed=None, tight=None):
+    """Facebook Reels must be 90 s or less: if a take runs over 88 s, read it again tighter and faster."""
+    speed = speed or float(os.environ.get("QUIZ_SPEED", "1.0")); tight = TIGHT if tight is None else tight
+    out = _narrate(quiz, speed, tight)
+    if out[2] > 88 and speed < 1.25:
+        print(f"quiz runs {out[2]:.1f}s, over Facebook's 90 s; retrying faster", flush=True)
+        return narrate(quiz, round(speed + 0.08, 2), True)
+    return out
+
+def _narrate(quiz, speed, TIGHT):
     from kokoro_onnx import Kokoro
     k = Kokoro(*ensure_models())
     def say(t):
-        s, sr = k.create(t, voice=VOICE, speed=float(os.environ.get("QUIZ_SPEED", "1.0")), lang="en-us"); assert sr == TSR; return s.astype(np.float32)
+        s, sr = k.create(t, voice=VOICE, speed=speed, lang="en-us"); assert sr == TSR; return s.astype(np.float32)
     chunks, ev, t = [], [], [0.0]
     def sil(d): chunks.append(np.zeros(int(d * TSR), dtype=np.float32)); t[0] += d
     def add(kind, text, **kw):
