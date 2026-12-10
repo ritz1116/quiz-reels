@@ -4,7 +4,7 @@ Three slots a day, each posted by the Make scenario "QuizNova timer" from data/s
   am   07:55  the sheet quiz (every day; Google Sheet rows for that date, else auto-generated)  -> release quiz-<date>
   noon 12:25  a queued video if data/queue has one for that date, else the puzzle rotation
               (maths -> English -> science -> hard Find it; the last trap is answered in the next day's puzzle) -> puzzle-<date>
-  (eve 19:25: unused since 9 Dec)
+  eve  17:25  Saturday and Sunday only: a 30-question long landscape quiz for YouTube (puzzles/long_quiz.py) -> long-<date>
 For today, a slot built up to 3 hours after its time is posted straight away; later than that it is skipped.
 """
 import datetime, json, os, subprocess, sys, urllib.request
@@ -35,7 +35,7 @@ def puzzle_for(d):
     kind = ["maths", "english", "science", "findit"][n % 4]
     return ("findit.py", n // 4 + 3, "") if kind == "findit" else ("brain.py", n // 4, kind)
 
-SLOTS = {"am": "07:55", "noon": "12:25", "eve": "19:25"}
+SLOTS = {"am": "07:55", "noon": "12:25", "eve": "17:25"}
 
 def queued_for(d):
     import glob
@@ -86,6 +86,17 @@ def build_puzzle(d, script, k, kind="", speed=False):
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
                      privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 
+def build_long(d):
+    """weekend long quiz, YouTube only (kept under Make's 5 MB file limit by long_quiz.py)"""
+    tag = f"long-{d}"; out = os.path.abspath(f"out/{tag}")
+    subprocess.run([sys.executable, "long_quiz.py"], check=True, cwd="puzzles",
+                   env=dict(os.environ, LONG_DATE=str(d), LONG_OUT=out, KOKORO_DIR=os.path.abspath(".kokoro")))
+    m = json.load(open(f"{out}/meta.json"))
+    subprocess.run(["gh", "release", "create", tag, f"{out}/long.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
+                    "--notes", f"{m['topic']} long quiz, {m['minutes']} min"], check=True)
+    schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/long.mp4", title=m["title"][:100],
+                     description=m["description"], ig_caption="", privacy="public", platforms="yt"), tag, "eve")
+
 def build_quiz(d):
     tag = f"quiz-{d}"; out = f"out/{d}"; os.makedirs(out, exist_ok=True)
     env = dict(os.environ, QUIZ_DATE=str(d), QUIZ_RECORD="1", QUIZ_THEME=str(d.toordinal()),
@@ -135,6 +146,8 @@ for d in (today, today + datetime.timedelta(days=1)):
         build_quiz(d); built.append(f"{d} quiz")
     if not release_exists(f"puzzle-{d}") and not queued_for(d) and not os.path.exists(f"data/schedule/{d}-noon.json") and not too_late(d, "noon"):
         script, k, kind = puzzle_for(d); build_puzzle(d, script, k, kind); built.append(f"{d} {kind or 'find it'} puzzle")
+    if d.weekday() in (5, 6) and not release_exists(f"long-{d}") and not too_late(d, "eve"):
+        build_long(d); built.append(f"{d} long quiz")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
     # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
 print("built:", built or "nothing")

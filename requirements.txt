@@ -3,3 +3,4 @@ numpy
 soundfile
 kokoro-onnx
 anthropic
+pycountry
