@@ -1,0 +1,41 @@
+# QuizNova Live: rebuilds the web game from the quiz releases every hour and publishes it with GitHub Pages.
+# A quiz appears on its own date (India time) only, so quizzes built a day ahead stay hidden until then.
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+name: web
+on:
+  schedule:
+    - cron: "7 * * * *"      # hourly; the 18:37 UTC run (00:07 IST) switches to the new day's quiz
+  push:
+    branches: [main]
+    paths: ["web/**", "tools/build_web.py", ".github/workflows/web.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build the game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/build_web.py --out _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
