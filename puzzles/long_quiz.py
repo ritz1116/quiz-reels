@@ -27,7 +27,7 @@ TOPICS = {  # Saturday rotation (weekly); human body comes up most often
     "mythology": ("MYTHOLOGY QUIZ", "Ramayana & Mahabharata Quiz 📜 30 Questions, Easy to Hard", ["#mythology", "#ramayana", "#mahabharata"], ["📜"]),
     "cricket": ("CRICKET QUIZ", "Cricket Quiz 🏏 30 Questions Only True Fans Get", ["#cricket", "#cricketquiz", "#ipl"], ["🏏"]),
 }
-SAT_ROTATION = ["human_body", "space", "human_body", "world_capitals", "human_body", "mythology", "cricket"]
+SAT_ROTATION = ["human_body", "space", "human_body", "world_capitals", "human_body", "space", "cricket"]   # no Ramayana & Mahabharata: global audience
 MIXED = ("GK QUIZ", "General Knowledge Quiz 🧠 30 Questions, Easy to Impossible", ["#generalknowledge", "#gkquiz", "#trivia"], ["🧠"])
 CAT_ICON = {"human_body": "🫀", "space": "🪐", "world_capitals": "🌍", "mythology": "📜", "cricket": "🏏", "india_states": "🇮🇳",
             "world_wonders": "🗿", "rivers_mountains": "⛰️", "world_wars": "⚔️", "ancient_civ": "🏺", "riddles": "🧩",

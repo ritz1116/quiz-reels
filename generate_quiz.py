@@ -27,7 +27,7 @@ TOPICS = [
     ("Sports Basics", "rules, equipment, famous tournaments, Olympics and well-known sports facts that will not change. "+E, True),
     ("Movies & Music", "famous films, animated movies, instruments, genres; facts only, no opinions. "+E, True),
     ("Technology & Computers", "computer basics, the internet, famous tech inventions, everyday gadgets. "+E, True),
-    ("Mythology & Legends", "Greek, Roman, Norse and Indian myths, famous gods and heroes, well-known stories. "+E, True),
+    ("Mythology & Legends", "Greek, Roman, Norse and Egyptian myths, famous gods and heroes, well-known stories. No Ramayana or Mahabharata. "+E, True),
     ("Landmarks & World Wonders", "famous buildings, monuments, bridges and wonders and where they are. "+E, True),
 ]
 # one subject per video; the subject changes every day
