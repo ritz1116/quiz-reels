@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QuizNova Live: today's quiz</title>
+<meta name="claude:search" content="A daily quiz game: one new multiple-choice quiz each day, the same for every player, with a 15-second timer per question, answer reveals and a Wordle-style score grid to share on WhatsApp. Dark navy design with gold buttons, a day streak and earlier quizzes to replay. Works in English and Hindi.">
+<meta name="description" content="One new quiz every day. Same questions for everyone. Play in 2 minutes and share your score.">
+<meta property="og:title" content="QuizNova Live: can you beat my score?">
+<meta property="og:description" content="One new quiz every day. Same questions for everyone. Play in 2 minutes.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#10162c">
+<style>
+@font-face { font-family: "DM Sans"; src: url("fonts/DMSans.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+:root {
+  --bg: #10162c; --card: #1e284a; --line: #3c486e; --ink: #f2f6ff; --muted: #a0accd;
+  --gold: #ffc43d; --green: #46dc82; --red: #ff6b6b; --radius: 18px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: radial-gradient(900px 520px at 85% -10%, rgba(255,196,61,.10), transparent 60%), var(--bg);
+  color: var(--ink); font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+main { max-width: 520px; margin: 0 auto; min-height: 100%; padding: 20px 18px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.logo { font-weight: 800; font-size: 20px; letter-spacing: -.01em; }
+.logo span { color: var(--gold); }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(255,196,61,.6); animation: pulse 1.8s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(255,196,61,0); } 100% { box-shadow: 0 0 0 0 rgba(255,196,61,0); } }
+.lang { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 36px; }
+.screen { display: none; flex: 1; flex-direction: column; gap: 16px; }
+.screen.on { display: flex; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(32px, 9vw, 42px); line-height: 1.05; letter-spacing: -.02em; font-weight: 800; }
+h1 em { font-style: normal; color: var(--gold); }
+h2 { font-size: 22px; line-height: 1.25; font-weight: 700; }
+p { color: var(--muted); line-height: 1.5; font-size: 16px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.stat { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; padding: 12px 8px; text-align: center; }
+.stat b { display: block; font-size: 22px; color: var(--ink); }
+.stat span { font-size: 12px; color: var(--muted); }
+.btn { display: block; width: 100%; border: 0; border-radius: 16px; padding: 18px; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; text-align: center; text-decoration: none; min-height: 56px; }
+.btn-gold { background: var(--gold); color: #1a1500; }
+.btn-gold:active { transform: translateY(1px); }
+.btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 700; font-size: 16px; }
+.btn:focus-visible, .opt:focus-visible, .lang:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.meta { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); font-weight: 600; }
+.bar { height: 8px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; transition: width .25s linear; }
+.timer i { background: var(--green); transition: none; }
+.timer.low i { background: var(--red); }
+.q { font-size: clamp(22px, 6vw, 27px); line-height: 1.3; font-weight: 700; color: var(--ink); min-height: 3.9em; }
+.opts { display: flex; flex-direction: column; gap: 12px; }
+.opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--card); border: 2px solid var(--line); color: var(--ink); border-radius: 16px; padding: 16px; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; min-height: 60px; transition: border-color .15s, background .15s; }
+.opt .l { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 15px; }
+.opt.right { border-color: var(--green); background: rgba(70,220,130,.14); }
+.opt.right .l { background: var(--green); }
+.opt.wrong { border-color: var(--red); background: rgba(255,107,107,.12); }
+.opt.wrong .l { background: var(--red); }
+.opt[disabled] { cursor: default; }
+.feedback { min-height: 24px; text-align: center; font-weight: 700; font-size: 16px; }
+.score { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+.score small { font-size: 28px; color: var(--muted); }
+.grid { font-size: clamp(18px, 5.4vw, 24px); letter-spacing: 1px; white-space: nowrap; line-height: 1.2; word-break: break-all; }
+.review { display: flex; flex-direction: column; gap: 10px; }
+.review li { list-style: none; border-top: 1px solid var(--line); padding-top: 10px; font-size: 15px; line-height: 1.45; }
+.review li b { color: var(--ink); }
+.review .ok { color: var(--green); } .review .no { color: var(--red); }
+.archive { display: flex; flex-direction: column; gap: 8px; }
+.archive button { display: flex; justify-content: space-between; gap: 10px; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; cursor: pointer; min-height: 48px; text-align: left; }
+.archive button span { color: var(--muted); }
+.follow { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+footer { margin-top: 24px; text-align: center; font-size: 13px; color: var(--muted); }
+footer a { color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.on { opacity: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (prefers-reduced-motion: reduce) { .live::before { animation: none; } .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="logo">Quiz<span>Nova</span></div>
+      <div class="live" data-t="live">Live daily quiz</div>
+    </div>
+    <button class="lang" id="lang" type="button" aria-label="Switch language">हिं / EN</button>
+  </header>
+
+  <!-- Loading / error -->
+  <section class="screen on" id="s-load" aria-live="polite"><p data-t="loading">Loading today's quiz…</p></section>
+
+  <!-- Start -->
+  <section class="screen" id="s-start">
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="kicker" id="start-kicker"></div>
+      <h1 id="start-title"></h1>
+      <p id="start-sub"></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="st-streak">0</b><span data-t="streak">Day streak</span></div>
+      <div class="stat"><b id="st-played">0</b><span data-t="played">Played</span></div>
+      <div class="stat"><b id="st-best">–</b><span data-t="best">Best score</span></div>
+    </div>
+    <button class="btn btn-gold" id="play" type="button" data-t="play">Play today's quiz</button>
+    <div id="archive-wrap" style="display:none">
+      <div class="kicker" style="margin:6px 0 10px" data-t="earlier">Earlier quizzes</div>
+      <div class="archive" id="archive"></div>
+    </div>
+  </section>
+
+  <!-- Question -->
+  <section class="screen" id="s-q">
+    <div class="meta"><span id="q-count"></span><span id="q-cat"></span></div>
+    <div class="bar"><i id="q-prog" style="width:0%"></i></div>
+    <h2 class="q" id="q-text" tabindex="-1"></h2>
+    <div class="bar timer" id="timer"><i id="timer-fill" style="width:100%"></i></div>
+    <div class="opts" id="opts"></div>
+    <div class="feedback" id="feedback" aria-live="assertive"></div>
+  </section>
+
+  <!-- Result -->
+  <section class="screen" id="s-done">
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;text-align:center">
+      <div class="kicker" id="done-kicker"></div>
+      <div class="score" id="done-score"></div>
+      <div class="grid" id="done-grid" aria-hidden="true"></div>
+      <p id="done-line"></p>
+    </div>
+    <a class="btn btn-gold" id="share" href="https://wa.me/" target="_blank" rel="noopener" data-t="share">Share on WhatsApp</a>
+    <button class="btn btn-ghost" id="copy" type="button" data-t="copy">Copy my score</button>
+    <textarea id="copybox" class="card" readonly rows="3" style="display:none;width:100%;color:var(--ink);font:inherit;font-size:15px;resize:none" aria-label="Your score text"></textarea>
+    <p style="text-align:center" id="next-line"></p>
+    <div class="card">
+      <div class="kicker" style="margin-bottom:10px" data-t="answers">Answers</div>
+      <ol class="review" id="review"></ol>
+    </div>
+    <div class="follow">
+      <a class="btn btn-ghost" href="https://www.youtube.com/@ItsQuiznova" target="_blank" rel="noopener">YouTube</a>
+      <a class="btn btn-ghost" href="https://www.instagram.com/itsquiznova/" target="_blank" rel="noopener">Instagram</a>
+    </div>
+    <button class="btn btn-ghost" id="home" type="button" data-t="home">More quizzes</button>
+  </section>
+
+  <footer><span data-t="foot">New quiz every morning · Same questions for everyone</span></footer>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const SECONDS = 15;
+  const SITE = location.origin + location.pathname.replace(/index\.html$/, "");
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- language ----------
+  const T = {
+    en: { live: "Live daily quiz", loading: "Loading today's quiz…", streak: "Day streak", played: "Played", best: "Best score",
+      play: "Play today's quiz", replay: "See your result", earlier: "Earlier quizzes", share: "Share on WhatsApp", copy: "Copy my score",
+      answers: "Answers", home: "More quizzes", foot: "New quiz every morning · Same questions for everyone",
+      qOf: (i, n) => `Question ${i} of ${n}`, sub: (n) => `${n} questions · ${SECONDS} seconds each · same quiz for everyone today`,
+      right: "Correct!", wrong: "Not quite", timeup: "Time's up!", you: "You", correct: "Answer",
+      next: "Next quiz tomorrow morning. Come back to keep your streak!", copied: "Copied! Paste it anywhere.",
+      error: "Couldn't load today's quiz. Check your connection and try again.", none: "No quiz yet today. Check back soon!",
+      lines: ["Tough one! Tomorrow's yours.", "Good start, keep going!", "Nice work!", "Great score!", "Brilliant! Top players only."],
+      beat: "Can you beat me?" },
+    hi: { live: "रोज़ का लाइव क्विज़", loading: "आज का क्विज़ लोड हो रहा है…", streak: "दिन की स्ट्रीक", played: "खेले", best: "बेस्ट स्कोर",
+      play: "आज का क्विज़ खेलें", replay: "अपना रिज़ल्ट देखें", earlier: "पिछले क्विज़", share: "WhatsApp पर शेयर करें", copy: "स्कोर कॉपी करें",
+      answers: "सही जवाब", home: "और क्विज़", foot: "हर सुबह नया क्विज़ · सबके लिए एक जैसे सवाल",
+      qOf: (i, n) => `सवाल ${i} / ${n}`, sub: (n) => `${n} सवाल · हर सवाल ${SECONDS} सेकंड · आज सबके लिए एक ही क्विज़`,
+      right: "सही जवाब!", wrong: "गलत", timeup: "समय खत्म!", you: "आपका", correct: "सही",
+      next: "अगला क्विज़ कल सुबह। स्ट्रीक बनाए रखने के लिए वापस आइए!", copied: "कॉपी हो गया! कहीं भी पेस्ट करें।",
+      error: "क्विज़ लोड नहीं हुआ। इंटरनेट चेक करके फिर कोशिश करें।", none: "आज का क्विज़ अभी नहीं आया। थोड़ी देर में आइए!",
+      lines: ["मुश्किल था! कल आपका दिन है।", "अच्छी शुरुआत!", "बढ़िया!", "शानदार स्कोर!", "कमाल! टॉप खिलाड़ी।"],
+      beat: "क्या आप मुझे हरा सकते हो?" },
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("qn:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("qn:" + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  };
+  let lang = store.get("lang", (navigator.language || "").startsWith("hi") ? "hi" : "en");
+  const t = (k, ...a) => { const v = T[lang][k]; return typeof v === "function" ? v(...a) : v; };
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  }
+
+  // ---------- helpers ----------
+  const istDate = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const fmtDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  const show = (id) => { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); };
+  const toast = (msg) => { const el = $("toast"); el.textContent = msg; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1800); };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---------- data ----------
+  let index = [], quiz = null, launch = null;
+  async function load(path) {
+    if (window.QUIZNOVA_DATA) return window.QUIZNOVA_DATA[path];
+    const r = await fetch("data/" + path, { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  const quizNumber = (date) => Math.round((Date.parse(date) - Date.parse(launch)) / 864e5) + 1;
+
+  // ---------- stats ----------
+  function stats() {
+    const plays = store.get("plays", {});
+    const dates = Object.values(plays).filter((p) => p.daily).map((p) => p.date).sort();
+    let streak = 0, day = istDate();
+    const set = new Set(dates);
+    if (!set.has(day)) day = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10);
+    while (set.has(day)) { streak++; day = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10); }
+    const scores = Object.values(plays).map((p) => p.score / p.total);
+    return { streak, played: Object.keys(plays).length, best: scores.length ? Math.round(Math.max(...scores) * 100) + "%" : "–" };
+  }
+
+  // ---------- start screen ----------
+  function renderStart() {
+    applyLang();
+    const s = stats();
+    $("st-streak").textContent = s.streak; $("st-played").textContent = s.played; $("st-best").textContent = s.best;
+    const done = store.get("plays", {})[quiz.id];
+    $("start-kicker").textContent = `#${quizNumber(quiz.date)} · ${fmtDate(quiz.date)}${quiz.kind === "trend" ? " · 🔥 Trending" : ""}`;
+    $("start-title").innerHTML = `${esc(quiz.category)} <em>Quiz</em>`;
+    $("start-sub").textContent = t("sub", quiz.questions.length);
+    $("play").textContent = done ? t("replay") : t("play");
+    const older = index.filter((q) => q.id !== quiz.id).slice(0, 7);
+    $("archive-wrap").style.display = older.length ? "" : "none";
+    $("archive").innerHTML = older.map((q) => {
+      const p = store.get("plays", {})[q.id];
+      return `<button type="button" data-id="${esc(q.id)}"><b>${esc(q.category)}</b><span>${fmtDate(q.date)}${p ? ` · ${p.score}/${p.total}` : ""}</span></button>`;
+    }).join("");
+    show("s-start");
+  }
+
+  // ---------- game ----------
+  let qi = 0, answers = [], started = 0, tick = null, qStart = 0, locked = false;
+  function startGame() {
+    const done = store.get("plays", {})[quiz.id];
+    if (done) return renderDone(done);
+    qi = 0; answers = []; started = Date.now();
+    showQuestion();
+  }
+  function showQuestion() {
+    const q = quiz.questions[qi], n = quiz.questions.length;
+    locked = false;
+    $("q-count").textContent = t("qOf", qi + 1, n);
+    $("q-cat").textContent = quiz.category;
+    $("q-prog").style.width = (qi / n) * 100 + "%";
+    $("q-text").textContent = q.text;
+    $("feedback").textContent = "";
+    $("opts").innerHTML = q.options.map((o, i) =>
+      `<button class="opt" type="button" data-i="${i}"><span class="l">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("");
+    show("s-q");
+    $("q-text").focus({ preventScroll: true });
+    qStart = Date.now();
+    const fill = $("timer-fill"), bar = $("timer");
+    clearInterval(tick);
+    tick = setInterval(() => {
+      const left = Math.max(0, SECONDS - (Date.now() - qStart) / 1000);
+      fill.style.width = (left / SECONDS) * 100 + "%";
+      bar.classList.toggle("low", left < 4);
+      if (left <= 0) choose(-1);
+    }, 100);
+  }
+  function choose(i) {
+    if (locked) return;
+    locked = true; clearInterval(tick);
+    const q = quiz.questions[qi], ok = i === q.answer;
+    answers.push(i);
+    document.querySelectorAll(".opt").forEach((b) => {
+      const bi = +b.dataset.i; b.disabled = true;
+      if (bi === q.answer) b.classList.add("right");
+      else if (bi === i) b.classList.add("wrong");
+    });
+    $("feedback").textContent = i < 0 ? t("timeup") : ok ? t("right") : t("wrong");
+    $("feedback").style.color = ok ? "var(--green)" : "var(--red)";
+    if (navigator.vibrate) try { navigator.vibrate(ok ? 20 : [30, 40, 30]); } catch { /* ignore */ }
+    setTimeout(() => { qi++; qi < quiz.questions.length ? showQuestion() : finish(); }, ok ? 900 : 1500);
+  }
+  function finish() {
+    const score = answers.filter((a, i) => a === quiz.questions[i].answer).length;
+    const result = { id: quiz.id, date: quiz.date, category: quiz.category, score, total: quiz.questions.length,
+      answers, secs: Math.round((Date.now() - started) / 1000), daily: quiz.date === istDate() };
+    const plays = store.get("plays", {}); plays[quiz.id] = result; store.set("plays", plays);
+    renderDone(result);
+  }
+
+  // ---------- result ----------
+  const gridOf = (r) => r.answers.map((a, i) => (a === quiz.questions[i].answer ? "🟩" : "🟥")).join("");
+  function shareText(r) {
+    return `QuizNova Live #${quizNumber(quiz.date)} · ${quiz.category}\n${gridOf(r)} ${r.score}/${r.total}\n${t("beat")} ${SITE}`;
+  }
+  function renderDone(r) {
+    applyLang();
+    $("done-kicker").textContent = `#${quizNumber(quiz.date)} · ${quiz.category}`;
+    $("done-score").innerHTML = `${r.score}<small>/${r.total}</small>`;
+    $("done-grid").textContent = gridOf(r);
+    const lines = t("lines");
+    $("done-line").textContent = lines[Math.min(lines.length - 1, Math.floor((r.score / r.total) * lines.length))];
+    $("next-line").textContent = t("next");
+    $("review").innerHTML = quiz.questions.map((q, i) => {
+      const a = r.answers[i], ok = a === q.answer;
+      return `<li><b>${i + 1}. ${esc(q.text)}</b><br><span class="ok">${t("correct")}: ${esc(q.options[q.answer])}</span>` +
+        (ok ? "" : `<br><span class="no">${t("you")}: ${a < 0 ? "–" : esc(q.options[a])}</span>`) + `</li>`;
+    }).join("");
+    show("s-done");
+    $("share").href = "https://wa.me/?text=" + encodeURIComponent(shareText(r));
+    $("copybox").style.display = "none";
+    $("copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(shareText(r)); toast(t("copied")); }
+      catch { const box = $("copybox"); box.value = shareText(r); box.style.display = "block"; box.focus(); box.select(); }
+    };
+  }
+
+  // ---------- events ----------
+  $("opts").addEventListener("click", (e) => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.i); });
+  document.addEventListener("keydown", (e) => {
+    if (!$("s-q").classList.contains("on")) return;
+    const k = "abcd".indexOf(e.key.toLowerCase()); const n = "1234".indexOf(e.key);
+    const i = k >= 0 ? k : n; if (i >= 0 && i < quiz.questions[qi].options.length) choose(i);
+  });
+  $("play").onclick = startGame;
+  $("home").onclick = () => { quiz = today; renderStart(); };
+  $("archive").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    try { quiz = await load(b.dataset.id + ".json"); renderStart(); } catch { toast(t("error")); }
+  });
+  $("lang").onclick = () => {
+    lang = lang === "en" ? "hi" : "en"; store.set("lang", lang);
+    if ($("s-start").classList.contains("on")) renderStart();
+    else if ($("s-done").classList.contains("on")) renderDone(store.get("plays", {})[quiz.id]);
+    else applyLang();
+  };
+
+  // ---------- boot ----------
+  let today = null;
+  (async () => {
+    applyLang();
+    try {
+      const idx = await load("index.json");
+      const day = istDate();
+      index = idx.quizzes.filter((q) => q.date <= day);  // never show a quiz before its day
+      launch = idx.launch || (index.length ? index[index.length - 1].date : day);
+      if (!index.length) { $("s-load").innerHTML = `<p>${esc(t("none"))}</p>`; return; }
+      const wanted = new URLSearchParams(location.search).get("q");
+      const pick = index.find((q) => q.id === wanted) || index[0];
+      today = quiz = await load(pick.id + ".json");
+      today = await load(index[0].id + ".json");
+      renderStart();
+    } catch (err) {
+      $("s-load").innerHTML = `<p>${esc(t("error"))}</p>`;
+    }
+  })();
+})();
+</script>
+</body>
+</html>
