@@ -1,0 +1,93 @@
+# Trend Sniper: 4 times a day, look at what the US and UK are searching right now (repo variable TREND_GEOS, default US,GB). If a trend makes a good, safe quiz,
+# write it (web-verified, same checks as the news quizzes), render it, release it and post it through Make.
+# At most TREND_MAX_PER_DAY trend videos a day (repo variable, default 1).
+# Set repo variable TREND_MODE=review to hold videos until you run "trend-approve" with the release tag.
+name: trend-sniper
+on:
+  schedule:
+    - cron: "23 4,7,10,13 * * *"   # ~09:53, 12:53, 15:53, 18:53 IST (clear of the daily quiz, queue and challenge slots)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: trend-sniper
+jobs:
+  snipe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      MAX_PER_DAY: ${{ vars.TREND_MAX_PER_DAY || '1' }}
+      MODE: ${{ vars.TREND_MODE || 'auto' }}
+      TREND_GEOS: ${{ vars.TREND_GEOS || 'US,GB' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Daily limit
+        run: |
+          D=$(TZ=Asia/Kolkata date +%F); echo "D=$D" >> $GITHUB_ENV; echo "HM=$(TZ=Asia/Kolkata date +%H%M)" >> $GITHUB_ENV
+          N=$(gh release list --limit 60 --json tagName -q '.[].tagName' | grep -c "^trend-$D" || true)
+          echo "Trend videos today: $N (limit $MAX_PER_DAY)"
+          if [ "$N" -ge "$MAX_PER_DAY" ]; then echo "SKIP=1" >> $GITHUB_ENV; fi
+      - uses: actions/setup-python@v5
+        if: env.SKIP != '1'
+        with: { python-version: "3.12" }
+      - name: Find a trend
+        if: env.SKIP != '1'
+        run: |
+          pip install -q anthropic
+          set +e; python trend_sniper.py --out out; RC=$?; set -e
+          if [ "$RC" = "3" ]; then echo "Nothing quiz-worthy is trending right now."; echo "SKIP=1" >> $GITHUB_ENV; exit 0; fi
+          [ "$RC" = "0" ] || exit "$RC"
+          echo "PICKED=1" >> $GITHUB_ENV
+      - name: Install video tools
+        if: env.SKIP != '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q -r requirements.txt
+      - uses: actions/cache@v4
+        if: env.SKIP != '1'
+        with: { path: .kokoro, key: kokoro-v1 }
+      - name: Write and verify the quiz
+        if: env.SKIP != '1'
+        env:
+          QUIZ_RECORD: "1"
+          QUIZ_TITLE: "Trending now: can you score 5/5?"
+        run: |
+          CAT=$(python -c "import json;print(json.load(open('out/trend.json'))['category'])")
+          GUIDE=$(python -c "import json;print(json.load(open('out/trend.json'))['guidance'])")
+          if python generate_quiz.py --out out --trend "$CAT" --guidance "$GUIDE"; then echo "QUIZ_OK=1" >> $GITHUB_ENV
+          else echo "Could not verify 5 questions for '$CAT' - no video today for this trend."; fi
+      - name: Render
+        if: env.QUIZ_OK == '1'
+        env: { QUIZ_TIGHT: "1" }
+        run: python make_video.py out/quiz.json out
+      - name: Release
+        if: env.QUIZ_OK == '1'
+        run: |
+          TAG="trend-$D-$HM"; echo "TAG=$TAG" >> $GITHUB_ENV
+          python - <<'PY'
+          import json
+          q = json.load(open("out/quiz.json")); t = json.load(open("out/trend.json"))
+          lines = [f"Trend: {t['trend']} (~{t['traffic']} searches)", f"Why: {t['reason']}", "", q["caption"], " ".join(q.get("hashtags") or []), ""]
+          for i, x in enumerate(q["questions"], 1): lines.append(f"{i}. {x['text']}  ->  {x['options'][x['answer']]}")
+          lines += ["", "News:"] + [f"- {n['title']} ({n['source']}) {n['url']}" for n in t.get("news", [])]
+          open("out/notes.md", "w").write("\n".join(lines))
+          PY
+          TITLE="Trend: $(python -c "import json;print(json.load(open('out/trend.json'))['category'])")"
+          [ "$MODE" = "review" ] && TITLE="PENDING $TITLE"
+          gh release create "$TAG" out/quiz.mp4 out/quiz.json out/verification.json out/trend.json --title "$TITLE" --notes-file out/notes.md
+      - name: Post (YouTube, Facebook, Instagram via Make)
+        if: env.QUIZ_OK == '1' && env.MODE != 'review'
+        env:
+          MAKE_YT_WEBHOOK: ${{ secrets.MAKE_YT_WEBHOOK }}
+        run: |
+          python tools/trend_payload.py out "https://github.com/${{ github.repository }}/releases/download/$TAG/quiz.mp4" public > payload.json
+          curl -sS -m 120 --fail -X POST -H "Content-Type: application/json" --data @payload.json "$MAKE_YT_WEBHOOK"; echo
+      - name: Held for review
+        if: env.QUIZ_OK == '1' && env.MODE == 'review'
+        run: echo "Held. Watch it in release $TAG, then run the trend-approve workflow with tag $TAG."
+      - name: Save used trends and question history
+        if: env.PICKED == '1'
+        run: |
+          git config user.name quiz-reels-bot; git config user.email bot@users.noreply.github.com
+          git add data/trends_seen.json data/history.json
+          git commit -m "trend $D" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done; exit 1

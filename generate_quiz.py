@@ -211,13 +211,19 @@ def finalize_order(questions, seed):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--topic")
+    ap.add_argument("--trend", help="free-form trending subject (from trend_sniper.py); treated as current news, web-verified")
+    ap.add_argument("--guidance", default="", help="extra guidance for --trend")
     ap.add_argument("--history", default=os.path.join(HERE, "data", "history.json")); a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     today = datetime.date.fromisoformat(os.environ["QUIZ_DATE"]) if os.environ.get("QUIZ_DATE") else datetime.date.today()
-    topic, guidance, needs_source = (next(t for t in TOPICS + SPECIAL if t[0] == a.topic) if a.topic else pick_topic(today))
+    if a.trend:
+        topic, guidance, needs_source = a.trend, (a.guidance + " " + _C).strip(), True
+        CURRENT_SET.add(topic)   # same strict web-search generation and per-question web verification as the news quizzes
+    else:
+        topic, guidance, needs_source = (next(t for t in TOPICS + SPECIAL if t[0] == a.topic) if a.topic else pick_topic(today))
     current = topic in CURRENT_SET
     history = json.load(open(a.history)) if os.path.exists(a.history) else []
-    mine = None if a.topic else load_user_quiz(today)
+    mine = None if (a.topic or a.trend) else load_user_quiz(today)
     if mine:
         utopic, uq = mine
         n = len(uq); last = uq[-1]["text"]
@@ -262,7 +268,7 @@ def main():
     if len(good) < 5:
         print(f"FAILED: only {len(good)} verified questions", file=sys.stderr); sys.exit(1)
     final = finalize_order(good, f"{today}-{topic}")
-    quiz = dict(category=DISPLAY.get(topic, "Current Affairs" if topic == SPECIAL[1][0] else topic), title="Can you score 5/5?", questions=final, caption=(caption if caption and not any(c.isdigit() for c in caption) else f"{topic} quiz - how many did you get? Tell us in the comments!"),
+    quiz = dict(category=DISPLAY.get(topic, "Current Affairs" if topic == SPECIAL[1][0] else topic), title=os.environ.get("QUIZ_TITLE") or "Can you score 5/5?", questions=final, caption=(caption if caption and not any(c.isdigit() for c in caption) else f"{topic} quiz - how many did you get? Tell us in the comments!"),
                 hashtags=tags or ["#quiz", "#trivia"], meta=dict(date=str(today), model=MODEL))
     json.dump(quiz, open(os.path.join(a.out, "quiz.json"), "w"), indent=1, ensure_ascii=False)
     if os.environ.get("QUIZ_RECORD") == "1":
