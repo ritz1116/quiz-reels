@@ -62,6 +62,8 @@ p { color: var(--muted); line-height: 1.5; font-size: 16px; }
 .opt.wrong { border-color: var(--red); background: rgba(255,107,107,.12); }
 .opt.wrong .l { background: var(--red); }
 .opt[disabled] { cursor: default; }
+.opt.picked { border-color: var(--gold); background: rgba(255,196,61,.12); }
+.opt.picked .l { background: var(--gold); }
 .feedback { min-height: 24px; text-align: center; font-weight: 700; font-size: 16px; }
 .score { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
 .score small { font-size: 28px; color: var(--muted); }
@@ -167,7 +169,8 @@ footer a { color: var(--muted); }
       next: "Next quiz tomorrow morning. Come back to keep your streak!", copied: "Copied! Paste it anywhere.",
       error: "Couldn't load today's quiz. Check your connection and try again.", none: "No quiz yet today. Check back soon!",
       lines: ["Tough one! Tomorrow's yours.", "Good start, keep going!", "Nice work!", "Great score!", "Brilliant! Top players only."],
-      beat: "Can you beat me?" },
+      beat: "Can you beat me?", pending: "Answer revealed tomorrow!", pendingShort: (n) => `Q${n} answer tomorrow`,
+      pendingReview: "Answer revealed tomorrow", picked: "Your pick" },
     hi: { live: "रोज़ का लाइव क्विज़", loading: "आज का क्विज़ लोड हो रहा है…", streak: "दिन की स्ट्रीक", played: "खेले", best: "बेस्ट स्कोर",
       play: "आज का क्विज़ खेलें", replay: "अपना रिज़ल्ट देखें", earlier: "पिछले क्विज़", share: "WhatsApp पर शेयर करें", copy: "स्कोर कॉपी करें",
       answers: "सही जवाब", home: "और क्विज़", foot: "हर सुबह नया क्विज़ · सबके लिए एक जैसे सवाल",
@@ -176,7 +179,8 @@ footer a { color: var(--muted); }
       next: "अगला क्विज़ कल सुबह। स्ट्रीक बनाए रखने के लिए वापस आइए!", copied: "कॉपी हो गया! कहीं भी पेस्ट करें।",
       error: "क्विज़ लोड नहीं हुआ। इंटरनेट चेक करके फिर कोशिश करें।", none: "आज का क्विज़ अभी नहीं आया। थोड़ी देर में आइए!",
       lines: ["मुश्किल था! कल आपका दिन है।", "अच्छी शुरुआत!", "बढ़िया!", "शानदार स्कोर!", "कमाल! टॉप खिलाड़ी।"],
-      beat: "क्या आप मुझे हरा सकते हो?" },
+      beat: "क्या आप मुझे हरा सकते हो?", pending: "जवाब कल बताया जाएगा!", pendingShort: (n) => `सवाल ${n} का जवाब कल`,
+      pendingReview: "जवाब कल बताया जाएगा", picked: "आपका जवाब" },
   };
   const store = {
     get(k, d) { try { const v = localStorage.getItem("qn:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -203,6 +207,13 @@ footer a { color: var(--muted); }
     const r = await fetch("data/" + path, { cache: "no-cache" });
     if (!r.ok) throw new Error(r.status);
     return r.json();
+  }
+  // Like the videos: when a quiz leaves its last question open, its answer stays hidden until the next day (India time).
+  const hidesLast = (q) => !!q.open_last && q.date >= istDate();
+  function scoreOf(q, answers) {
+    const n = q.questions.length, upto = hidesLast(q) ? n - 1 : n;
+    let score = 0; for (let i = 0; i < upto; i++) if (answers[i] === q.questions[i].answer) score++;
+    return { score, total: upto, pending: upto < n };
   }
   const quizNumber = (date) => Math.round((Date.parse(date) - Date.parse(launch)) / 864e5) + 1;
 
@@ -272,6 +283,11 @@ footer a { color: var(--muted); }
     locked = true; clearInterval(tick);
     const q = quiz.questions[qi], ok = i === q.answer;
     answers.push(i);
+    if (qi === quiz.questions.length - 1 && hidesLast(quiz)) {
+      document.querySelectorAll(".opt").forEach((b) => { b.disabled = true; if (+b.dataset.i === i) b.classList.add("picked"); });
+      $("feedback").textContent = t("pending"); $("feedback").style.color = "var(--gold)";
+      setTimeout(finish, 1600); return;
+    }
     document.querySelectorAll(".opt").forEach((b) => {
       const bi = +b.dataset.i; b.disabled = true;
       if (bi === q.answer) b.classList.add("right");
@@ -283,28 +299,39 @@ footer a { color: var(--muted); }
     setTimeout(() => { qi++; qi < quiz.questions.length ? showQuestion() : finish(); }, ok ? 900 : 1500);
   }
   function finish() {
-    const score = answers.filter((a, i) => a === quiz.questions[i].answer).length;
-    const result = { id: quiz.id, date: quiz.date, category: quiz.category, score, total: quiz.questions.length,
+    const { score, total } = scoreOf(quiz, answers);
+    const result = { id: quiz.id, date: quiz.date, category: quiz.category, score, total,
       answers, secs: Math.round((Date.now() - started) / 1000), daily: quiz.date === istDate() };
     const plays = store.get("plays", {}); plays[quiz.id] = result; store.set("plays", plays);
     renderDone(result);
   }
 
   // ---------- result ----------
-  const gridOf = (r) => r.answers.map((a, i) => (a === quiz.questions[i].answer ? "🟩" : "🟥")).join("");
+  const gridOf = (r) => r.answers.map((a, i) =>
+    (i === quiz.questions.length - 1 && hidesLast(quiz) ? "❓" : a === quiz.questions[i].answer ? "🟩" : "🟥")).join("");
   function shareText(r) {
-    return `QuizNova Live #${quizNumber(quiz.date)} · ${quiz.category}\n${gridOf(r)} ${r.score}/${r.total}\n${t("beat")} ${SITE}`;
+    const tail = hidesLast(quiz) ? ` · ${t("pendingShort", quiz.questions.length)}` : "";
+    return `QuizNova Live #${quizNumber(quiz.date)} · ${quiz.category}\n${gridOf(r)} ${r.score}/${r.total}${tail}\n${t("beat")} ${SITE}`;
   }
   function renderDone(r) {
     applyLang();
+    const fresh = scoreOf(quiz, r.answers);   // the next day, the hidden last answer now counts
+    if (fresh.score !== r.score || fresh.total !== r.total) {
+      r = { ...r, score: fresh.score, total: fresh.total };
+      const plays = store.get("plays", {}); plays[quiz.id] = r; store.set("plays", plays);
+    }
     $("done-kicker").textContent = `#${quizNumber(quiz.date)} · ${quiz.category}`;
     $("done-score").innerHTML = `${r.score}<small>/${r.total}</small>`;
     $("done-grid").textContent = gridOf(r);
     const lines = t("lines");
-    $("done-line").textContent = lines[Math.min(lines.length - 1, Math.floor((r.score / r.total) * lines.length))];
+    $("done-line").textContent = lines[Math.min(lines.length - 1, Math.floor((r.score / r.total) * lines.length))] +
+      (hidesLast(quiz) ? " " + t("pendingShort", quiz.questions.length) + "." : "");
     $("next-line").textContent = t("next");
     $("review").innerHTML = quiz.questions.map((q, i) => {
       const a = r.answers[i], ok = a === q.answer;
+      if (i === quiz.questions.length - 1 && hidesLast(quiz))
+        return `<li><b>${i + 1}. ${esc(q.text)}</b><br><span style="color:var(--gold)">${t("pendingReview")}</span>` +
+          `<br><span>${t("picked")}: ${a < 0 ? "–" : esc(q.options[a])}</span></li>`;
       return `<li><b>${i + 1}. ${esc(q.text)}</b><br><span class="ok">${t("correct")}: ${esc(q.options[q.answer])}</span>` +
         (ok ? "" : `<br><span class="no">${t("you")}: ${a < 0 ? "–" : esc(q.options[a])}</span>`) + `</li>`;
     }).join("");

@@ -48,7 +48,7 @@ def clean(q, tag, date, kind):
     if len(out) < 3 or SKIP_TOPICS.search(str(q.get("category", ""))):
         return None
     return {"id": tag, "date": date, "kind": kind, "category": str(q.get("category") or "Quiz")[:40],
-            "title": str(q.get("title") or ""), "questions": out}
+            "title": str(q.get("title") or ""), "open_last": bool(q.get("open_last")), "questions": out}
 
 
 def from_releases(today):
