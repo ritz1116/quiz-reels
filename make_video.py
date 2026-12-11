@@ -14,7 +14,8 @@ SANS = os.path.join(HERE, "assets", "fonts", "DMSans[opsz,wght].ttf")
 SERIF = os.path.join(HERE, "assets", "fonts", "Gelasio[wght].ttf")
 MODEL_DIR = os.environ.get("KOKORO_DIR", os.path.join(HERE, ".kokoro"))
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
-VOICE = os.environ.get("QUIZ_VOICE", "am_michael")
+VOICE = os.environ.get("QUIZ_VOICE", "bm_george")  # British male; clearer than am_michael
+LANG = "en-gb" if VOICE[:1] == "b" else "en-us"
 TIGHT = os.environ.get("QUIZ_TIGHT") == "1"
 W, H, FPS, TSR = 1080, 1920, 30, 24000
 # Visual themes rotate daily (same worksheet layout, different look). QUIZ_THEME=0..5 forces one.
@@ -44,7 +45,7 @@ def ensure_models():
 # ---------------- narration + timings ----------------
 def narrate(quiz, speed=None, tight=None):
     """Facebook Reels must be 90 s or less: if a take runs over 88 s, read it again tighter and faster."""
-    speed = speed or float(os.environ.get("QUIZ_SPEED", "1.0")); tight = TIGHT if tight is None else tight
+    speed = speed or float(os.environ.get("QUIZ_SPEED", "0.95")); tight = TIGHT if tight is None else tight
     out = _narrate(quiz, speed, tight)
     if out[2] > 88 and speed < 1.25:
         print(f"quiz runs {out[2]:.1f}s, over Facebook's 90 s; retrying faster", flush=True)
@@ -55,7 +56,7 @@ def _narrate(quiz, speed, TIGHT):
     from kokoro_onnx import Kokoro
     k = Kokoro(*ensure_models())
     def say(t):
-        s, sr = k.create(t, voice=VOICE, speed=speed, lang="en-us"); assert sr == TSR; return s.astype(np.float32)
+        s, sr = k.create(t, voice=VOICE, speed=speed, lang=LANG); assert sr == TSR; return s.astype(np.float32)
     chunks, ev, t = [], [], [0.0]
     def sil(d): chunks.append(np.zeros(int(d * TSR), dtype=np.float32)); t[0] += d
     def add(kind, text, **kw):

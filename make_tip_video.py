@@ -19,7 +19,7 @@ def narrate(tip):
     def sil(d): chunks.append(np.zeros(int(d * TSR), dtype=np.float32)); t[0] += d
     sil(0.3)
     for key, text in tip["voice"]:
-        s, sr = k.create(text, voice=mv.VOICE, speed=1.0, lang="en-us"); s = s.astype(np.float32); assert sr == TSR
+        s, sr = k.create(text, voice=mv.VOICE, speed=0.95, lang=mv.LANG); s = s.astype(np.float32); assert sr == TSR
         d = len(s) / TSR; ev[key] = (round(t[0], 3), round(t[0] + d, 3)); chunks.append(s); t[0] += d
         sil(0.45 if key not in ("hook",) else 0.7)
     return np.concatenate(chunks), ev, round(t[0] + 0.3, 3)
