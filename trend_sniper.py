@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GEOS = [g.strip().upper() for g in os.environ.get("TREND_GEOS", "US,GB").split(",") if g.strip()]
 FEED = "https://trends.google.com/trending/rss?geo={geo}"
 PICK_MODEL = os.environ.get("TREND_PICK_MODEL", "claude-haiku-5-5")
-MIN_TRAFFIC = int(os.environ.get("TREND_MIN_TRAFFIC", "2000"))
+MIN_TRAFFIC = int(os.environ.get("TREND_MIN_TRAFFIC", "100"))   # the US/UK feeds list most trends at 100+ to 2000+
 SEEN_FILE = os.path.join(HERE, "data", "trends_seen.json")
 NOTHING = 3
 
@@ -33,12 +33,13 @@ SEVERE = _words([
     r"trump", r"biden", r"harris", r"vance", r"republicans?", r"democrats?", r"gop", r"senate", r"senator", r"parliament", r"starmer",
     r"labour", r"tory", r"tories", r"impeach\w*", r"president", r"white house", r"downing street", r"ice raids?", r"deport\w*",
     r"protest", r"riot", r"bandh", r"scandal", r"controversy", r"leak(ed)?", r"mms", r"divorce", r"hospital\w*",
-    r"virus", r"outbreak", r"covid", r"dengue",
+    r"virus", r"outbreak", r"covid", r"dengue", r"sex\w*", r"execution", r"executed", r"missing", r"attacked", r"hack(ed)?",
+    r"breach", r"stolen", r"cyber[- ]?attack", r"epstein", r"overdose", r"abuse\w*",
 ])
 # MILD: fine inside a news headline, but a trend whose own name has these is not a quiz (lotteries, results, prices...).
 MILD = _words([
     r"lottery", r"lotteries", r"satta", r"matka", r"powerball", r"mega millions", r"jackpot", r"lotto", r"result", r"results", r"admit card", r"answer key", r"cut ?off",
-    r"share price", r"stock", r"sensex", r"nifty", r"ipo", r"gold rate", r"gold price", r"petrol price", r"bitcoin", r"crypto",
+    r"share price", r"stocks?", r"etf", r"nasdaq", r"dow jones", r"price of \w+", r"sensex", r"nifty", r"ipo", r"gold rate", r"gold price", r"petrol price", r"bitcoin", r"crypto",
     r"betting", r"dream11", r"viral video", r"pregnan\w*", r"holiday list", r"bank holiday", r"weather", r"aqi", r"live score",
     r"poll", r"polls", r"case", r"strike", r"fire", r"storm",
 ])
@@ -82,7 +83,8 @@ def safe_candidates(trends, seen):
         heads = " ".join(n["title"] for n in t["news"][:3])
         if norm(t["title"]) in seen: continue
         if t["traffic"] and t["traffic"] < MIN_TRAFFIC: continue
-        if SEVERE.search(t["title"] + " " + heads) or MILD.search(t["title"]): continue
+        first = t["news"][0]["title"] if t["news"] else ""
+        if SEVERE.search(t["title"] + " " + heads) or MILD.search(t["title"] + " " + first): continue
         keep.append(t)
     return keep
 
