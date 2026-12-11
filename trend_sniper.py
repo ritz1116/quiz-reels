@@ -118,8 +118,13 @@ Return JSON exactly like:
  "guidance": "<one or two sentences telling the quiz writer what the 5 questions should cover, e.g. players, records, venue, history, traditions>",
  "reason": "<one short sentence>"}}"""
     client = anthropic.Anthropic()
-    r = client.messages.create(model=PICK_MODEL, max_tokens=600, system=PICK_SYS, messages=[{"role": "user", "content": prompt}])
-    text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+    text = ""
+    # Small model first; if it returns no answer (e.g. it used its budget thinking), try the main quiz model once.
+    for model in dict.fromkeys([PICK_MODEL, os.environ.get("QUIZ_MODEL") or "claude-sonnet-5-5"]):
+        r = client.messages.create(model=model, max_tokens=3000, system=PICK_SYS, messages=[{"role": "user", "content": prompt}])
+        text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        if re.search(r"\{.*\}", text, re.S): break
+        print(f"picker {model}: no JSON (stop_reason={r.stop_reason}, blocks={[getattr(b, 'type', '?') for b in r.content]})")
     m = re.search(r"\{.*\}", text, re.S)
     if not m: raise ValueError("picker returned no JSON: " + text[:300])
     j = json.loads(m.group(0))
