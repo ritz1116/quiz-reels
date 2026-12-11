@@ -60,6 +60,7 @@ def from_releases(today):
         for r in rels:
             m = TAG.match(r["tag_name"])
             if not m or r.get("draft") or m.group(2) > today: continue
+            if (r.get("name") or "").startswith("PENDING"): continue   # trend quiz held for review (TREND_MODE=review)
             asset = next((a for a in r.get("assets", []) if a["name"] == "quiz.json"), None)
             if asset: found.append((r["tag_name"], m.group(1), m.group(2), asset["browser_download_url"]))
         page += 1
