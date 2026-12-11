@@ -14,7 +14,7 @@ SANS = os.path.join(HERE, "assets", "fonts", "DMSans[opsz,wght].ttf")
 SERIF = os.path.join(HERE, "assets", "fonts", "Gelasio[wght].ttf")
 MODEL_DIR = os.environ.get("KOKORO_DIR", os.path.join(HERE, ".kokoro"))
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
-VOICE = os.environ.get("QUIZ_VOICE", "bm_george")  # British male; clearer than am_michael
+VOICE = os.environ.get("QUIZ_VOICE", "af_heart")  # warm US female; clearer than am_michael
 LANG = "en-gb" if VOICE[:1] == "b" else "en-us"
 TIGHT = os.environ.get("QUIZ_TIGHT") == "1"
 W, H, FPS, TSR = 1080, 1920, 30, 24000
