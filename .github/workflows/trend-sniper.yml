@@ -1,4 +1,4 @@
-# Trend Sniper: 4 times a day, look at what India is searching right now. If a trend makes a good, safe quiz,
+# Trend Sniper: 4 times a day, look at what the US and UK are searching right now (repo variable TREND_GEOS, default US,GB). If a trend makes a good, safe quiz,
 # write it (web-verified, same checks as the news quizzes), render it, release it and post it through Make.
 # At most TREND_MAX_PER_DAY trend videos a day (repo variable, default 1).
 # Set repo variable TREND_MODE=review to hold videos until you run "trend-approve" with the release tag.
@@ -19,6 +19,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MAX_PER_DAY: ${{ vars.TREND_MAX_PER_DAY || '1' }}
       MODE: ${{ vars.TREND_MODE || 'auto' }}
+      TREND_GEOS: ${{ vars.TREND_GEOS || 'US,GB' }}
     steps:
       - uses: actions/checkout@v4
       - name: Daily limit

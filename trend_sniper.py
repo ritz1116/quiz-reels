@@ -1,7 +1,8 @@
-"""Trend Sniper: find a quiz-worthy trend in India right now and hand it to generate_quiz.py.
+"""Trend Sniper: find a quiz-worthy trend right now (US + UK by default) and hand it to generate_quiz.py.
 
 Usage: python trend_sniper.py --out out_dir
-Reads Google Trends' public "trending now" feed for India, drops anything already used or unsafe
+Reads Google Trends' public "trending now" feeds for the countries in TREND_GEOS (default US,GB),
+merges them (a trend in both countries ranks higher), drops anything already used or unsafe
 (tragedy, crime, politics, lotteries, exam results, money tips...), then asks a small Claude model
 to pick the one trend that makes the best family-friendly 5-question quiz.
 
@@ -13,9 +14,10 @@ import os, sys, re, json, argparse, datetime, urllib.request
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FEED = os.environ.get("TREND_FEED", "https://trends.google.com/trending/rss?geo=IN")
+GEOS = [g.strip().upper() for g in os.environ.get("TREND_GEOS", "US,GB").split(",") if g.strip()]
+FEED = "https://trends.google.com/trending/rss?geo={geo}"
 PICK_MODEL = os.environ.get("TREND_PICK_MODEL", "claude-haiku-5-5")
-MIN_TRAFFIC = int(os.environ.get("TREND_MIN_TRAFFIC", "1000"))
+MIN_TRAFFIC = int(os.environ.get("TREND_MIN_TRAFFIC", "2000"))
 SEEN_FILE = os.path.join(HERE, "data", "trends_seen.json")
 NOTHING = 3
 
@@ -28,12 +30,14 @@ SEVERE = _words([
     r"earthquake", r"flood", r"cyclone", r"landslide", r"tsunami", r"disaster", r"war", r"missile",
     r"rape", r"assault", r"arrest(ed)?", r"police", r"fir", r"court", r"verdict", r"bail", r"jail", r"scam", r"fraud",
     r"election", r"elections", r"vote", r"voting", r"bjp", r"congress", r"aap", r"tmc", r"minister", r"modi", r"rahul gandhi",
+    r"trump", r"biden", r"harris", r"vance", r"republicans?", r"democrats?", r"gop", r"senate", r"senator", r"parliament", r"starmer",
+    r"labour", r"tory", r"tories", r"impeach\w*", r"president", r"white house", r"downing street", r"ice raids?", r"deport\w*",
     r"protest", r"riot", r"bandh", r"scandal", r"controversy", r"leak(ed)?", r"mms", r"divorce", r"hospital\w*",
     r"virus", r"outbreak", r"covid", r"dengue",
 ])
 # MILD: fine inside a news headline, but a trend whose own name has these is not a quiz (lotteries, results, prices...).
 MILD = _words([
-    r"lottery", r"lotteries", r"satta", r"matka", r"result", r"results", r"admit card", r"answer key", r"cut ?off",
+    r"lottery", r"lotteries", r"satta", r"matka", r"powerball", r"mega millions", r"jackpot", r"lotto", r"result", r"results", r"admit card", r"answer key", r"cut ?off",
     r"share price", r"stock", r"sensex", r"nifty", r"ipo", r"gold rate", r"gold price", r"petrol price", r"bitcoin", r"crypto",
     r"betting", r"dream11", r"viral video", r"pregnan\w*", r"holiday list", r"bank holiday", r"weather", r"aqi", r"live score",
     r"poll", r"polls", r"case", r"strike", r"fire", r"storm",
@@ -83,7 +87,7 @@ def safe_candidates(trends, seen):
     return keep
 
 
-PICK_SYS = ("You pick trending topics for QuizNova, a family-friendly quiz channel (YouTube Shorts and Instagram Reels) for an Indian audience. "
+PICK_SYS = ("You pick trending topics for QuizNova, a family-friendly quiz channel (YouTube Shorts and Instagram Reels) for a global English-speaking audience. "
             "Reply with JSON only.")
 
 
@@ -93,21 +97,22 @@ def pick(cands, today):
     for i, t in enumerate(cands):
         heads = "; ".join(f"{n['title']} ({n['source']})" for n in t["news"][:3])
         lines.append(f"{i}. {t['title']}  [~{t['traffic']} searches]  news: {heads}")
-    prompt = f"""Today is {today}. These topics are trending in India right now:
+    prompt = f"""Today is {today}. These topics are trending right now in {', '.join(GEOS)} (Google Trends):
 
 {chr(10).join(lines)}
 
 Choose the ONE topic that would make the best 5-question multiple-choice quiz that people would enjoy RIGHT NOW.
 A good pick:
-- has many stable, checkable facts around it (a cricket series and its players, a festival and its traditions, a film and its cast, a space mission, a sporting event, a celebrity's career milestones, a new gadget launch)
+- has many stable, checkable facts around it (a big sports game and its teams, a holiday and its traditions, a film or show and its cast, a space mission, a famous musician's career, a new gadget launch)
+- makes sense to viewers anywhere in the world, not only in one town or one country
 - is positive or neutral and fun for families
-- is big enough that lots of people are searching for it (trend names may be in Hindi, Tamil or other scripts; judge them the same way)
+- is big enough that lots of people are searching for it
 Never pick: deaths, illness, crime, accidents, disasters, war, politics or politicians, religion-based disputes, court cases,
 lotteries, exam results, money or investment tips, gossip, anything sad or divisive, or a topic too thin for 5 facts.
 If none is good, return pick null.
 
 Return JSON exactly like:
-{{"pick": <index or null>, "category": "<display name for the video heading in ENGLISH, max 24 characters, e.g. 'India vs Australia' or 'Diwali'>",
+{{"pick": <index or null>, "category": "<display name for the video heading in ENGLISH, max 24 characters, e.g. 'NFL Playoffs' or 'Thanksgiving'>",
  "guidance": "<one or two sentences telling the quiz writer what the 5 questions should cover, e.g. players, records, venue, history, traditions>",
  "reason": "<one short sentence>"}}"""
     client = anthropic.Anthropic()
@@ -133,11 +138,22 @@ def main():
     os.makedirs(a.out, exist_ok=True)
 
     if a.feed_file:
-        xml_text = open(a.feed_file, encoding="utf-8").read()
+        trends = parse_feed(open(a.feed_file, encoding="utf-8").read())
     else:
-        req = urllib.request.Request(FEED, headers={"User-Agent": "Mozilla/5.0 (QuizNova trend sniper)"})
-        xml_text = urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
-    trends = parse_feed(xml_text)
+        merged = {}
+        for geo in GEOS:
+            req = urllib.request.Request(FEED.format(geo=geo), headers={"User-Agent": "Mozilla/5.0 (QuizNova trend sniper)"})
+            try:
+                items = parse_feed(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+            except Exception as e:
+                print(f"feed {geo} failed: {e}"); continue
+            for t in items:
+                k = norm(t["title"])
+                if k in merged:   # trending in several countries: add up the searches, keep the news
+                    merged[k]["traffic"] += t["traffic"]; merged[k]["geos"].append(geo)
+                else:
+                    merged[k] = dict(t, geos=[geo])
+        trends = sorted(merged.values(), key=lambda t: (len(t["geos"]), t["traffic"]), reverse=True)
     seen = json.load(open(SEEN_FILE)) if os.path.exists(SEEN_FILE) else []
     cands = safe_candidates(trends, seen)
     print(f"{len(trends)} trends, {len(cands)} safe candidates: " + " | ".join(t["title"] for t in cands[:15]))
