@@ -190,7 +190,7 @@ def intro_frame(u):
     d.rounded_rectangle((cx - bw / 2 + 12, cy - bh / 2 + 14, cx + bw / 2 + 12, cy + bh / 2 + 14), 50, fill=(0, 0, 0, 120))
     d.rounded_rectangle((cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2), 50, fill=(255, 220, 60, 250), outline=(255, 255, 255, 255), width=10)
     tc(d, cx, cy - 55 * s, "ONLY 1% GET 30/30", F('ExtraBold', int(120 * s)), (40, 30, 60))
-    tc(d, cx, cy + 85 * s, f"{META[0].title()}  ·  2 seconds each  ·  Keep score!", F('Bold', int(50 * s)), (60, 50, 80))
+    tc(d, cx, cy + 85 * s, f"{META[0].title().replace('Gk ', 'GK ')}  ·  2 seconds each  ·  Keep score!", F('Bold', int(50 * s)), (60, 50, 80))
     return Image.alpha_composite(im, ov).convert("RGB")
 
 def end_frame(u):
