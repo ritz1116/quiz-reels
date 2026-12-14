@@ -68,12 +68,12 @@ def _narrate(quiz, speed, TIGHT):
         ev.append(dict(kind="think", start=round(t[0], 3), end=round(t[0] + 2.0, 3), q=i)); sil(2.0)
         last_open = quiz.get("open_last") and i == len(quiz["questions"]) - 1
         if last_open:   # the last answer is not revealed: it opens tomorrow's quiz, a reason to comment and to follow
-            add("open", "Comment A, B or C! The answer is in tomorrow's quiz, so follow and don't miss it.", q=i); sil(1.0)
+            add("open", "Only one in ten get this right. Comment A, B or C. Answer tomorrow!", q=i); sil(2.5)   # Q10 held on screen
         else:
             add("answer", f"The answer is {q['options'][q['answer']]}!", q=i); sil(0.6 if TIGHT else 1.1)
     n = len(quiz["questions"]); words = {5: "five", 10: "ten"}[n]
     if quiz.get("open_last"):
-        add("outro", f"How many did you get? Comment your score out of {words}, and your answer to the last one!"); sil(1.2)
+        add("outro", "Comment your answer, and follow for tomorrow's reveal!"); sil(1.0)
     else:
         add("outro", f"How many did you get? Comment your score out of {words}, and follow for a new quiz every day!"); sil(1.2)
     return np.concatenate(chunks), ev, round(t[0], 3)
@@ -84,14 +84,20 @@ def hook_sub(quiz, t):
     return parts[0] if t < 1.4 or len(parts) == 1 else parts[1]
 
 def open_banner(im, t, ev, top=False):
-    """while the last question is left open: 'A, B or C? Answer in tomorrow's quiz'"""
+    """the last question is left open: a big pulsing 'COMMENT A, B OR C' banner, held to the end of the video
+    (one clear ask; the answer opens tomorrow's quiz, a reason to comment and to follow)"""
     e = next((e for e in ev if e["kind"] == "open"), None)
-    if not e or t < e["start"] or t > e["end"] + 1.0: return im
-    a = min(1.0, (t - e["start"]) / 0.3); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    y = 40 if top else H - 470   # the worksheet keeps the open question low on screen, so its banner goes on top
-    d.rounded_rectangle((70, y, W - 70, y + 210), radius=40, fill=(255, 196, 40, int(245 * a)))
-    d.text((W // 2, y + 65), "A, B or C? Comment it!", font=font(SANS, 68, 800), fill=(24, 20, 40, int(255 * a)), anchor="mm")
-    d.text((W // 2, y + 152), "Answer in tomorrow's quiz", font=font(SANS, 46, 700), fill=(24, 20, 40, int(235 * a)), anchor="mm")
+    o = next((e for e in ev if e["kind"] == "outro"), None)
+    if not e or t < e["start"] or (o and t >= o["start"]): return im   # the outro card has its own ask
+    u = t - e["start"]; a = min(1.0, u / 0.25); pulse = 1 + 0.035 * math.sin(u * 2 * math.pi * 1.6) * min(1.0, u / 0.4)
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    bh = 236; y = 40 if top else H - 462   # the worksheet keeps the open question low on screen, so its banner goes on top
+    cx, cy = W / 2, y + bh / 2; hw, hh = (W - 120) / 2 * pulse, bh / 2 * pulse
+    d.rounded_rectangle((cx - hw + 10, cy - hh + 14, cx + hw + 10, cy + hh + 14), radius=48, fill=(0, 0, 0, int(110 * a)))
+    d.rounded_rectangle((cx - hw, cy - hh, cx + hw, cy + hh), radius=48, fill=(255, 196, 40, int(250 * a)), outline=(255, 255, 255, int(255 * a)), width=8)
+    d.text((cx, cy - 72), "ONLY 1 IN 10 GET THIS", font=font(SANS, 44, 800), fill=(200, 30, 60, int(255 * a)), anchor="mm")
+    d.text((cx, cy - 4), "COMMENT A, B OR C", font=font(SANS, int(78 * pulse), 800), fill=(24, 20, 40, int(255 * a)), anchor="mm")
+    d.text((cx, cy + 74), "Answer in tomorrow's quiz", font=font(SANS, 40, 700), fill=(24, 20, 40, int(235 * a)), anchor="mm")
     return Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
 
 def game_banner(im, t, ev):

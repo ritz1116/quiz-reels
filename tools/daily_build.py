@@ -111,7 +111,7 @@ def build_quiz(d):
     try:
         y = json.load(urllib.request.urlopen(f"https://github.com/{repo}/releases/download/quiz-{d - datetime.timedelta(days=1)}/quiz.json", timeout=30))
         if y.get("open_last"):
-            lq = y["questions"][-1]; q["prev_line"] = f"Yesterday's Q10: {'ABC'[lq['answer']]}) {lq['options'][lq['answer']]}"
+            lq = y["questions"][-1]; q["prev_line"] = f"Yesterday's last question: {'ABC'[lq['answer']]}) {lq['options'][lq['answer']]}"
     except Exception as ex: print("no previous quiz answer:", ex)
     if q["open_last"]:
         lq = q["questions"][-1]
@@ -120,17 +120,31 @@ def build_quiz(d):
                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
     json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
+    # Instagram/Facebook cut: the 5 harder questions (6-10), about 45 s. Short reels hold viewers there;
+    # this week's 40 s puzzles got ~1,200 views while the 90 s quiz mostly didn't get pushed. YouTube keeps all 10.
+    ig = None
+    if q["open_last"] and platforms(q["category"]) != "yt":
+        qi = dict(q, questions=q["questions"][5:]); lq = qi["questions"][-1]
+        opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
+        qi["caption"] = (f"Day {day_no} of 100 🧠 Only 1 in 10 score 5/5.\n\nLast one: {lq['text']}\n{opts}\n\n"
+                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
+        os.makedirs(f"{out}/ig", exist_ok=True); json.dump(qi, open(f"{out}/ig/quiz.json", "w"), indent=1, ensure_ascii=False)
+        subprocess.run([sys.executable, "make_video.py", f"{out}/ig/quiz.json", f"{out}/ig"], check=True, env=env)
+        os.replace(f"{out}/ig/quiz.mp4", f"{out}/quiz_ig.mp4"); ig = qi
     q = json.load(open(f"{out}/quiz.json")); n = len(q["questions"])
     notes = [f"Category: {q['category']}", "", q["caption"], " ".join(q.get("hashtags") or []), ""]
     notes += [f"{i}. {x['text']}  ->  {x['options'][x['answer']]}" for i, x in enumerate(q["questions"], 1)]
     open(f"{out}/notes.md", "w").write("\n".join(notes))
     subprocess.run(["gh", "release", "create", tag, f"{out}/quiz.mp4", f"{out}/quiz.json", f"{out}/verification.json",
+                    *([f"{out}/quiz_ig.mp4"] if ig else []),
                     "--repo", repo, "--title", tag, "--notes-file", f"{out}/notes.md"], check=True)
     tags = " ".join(q.get("hashtags") or [])
-    schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz.mp4",
+    extra = dict(ig_video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz_ig.mp4") if ig else {}
+    capq = ig or q
+    schedule(d, dict(**extra, video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz.mp4",
                      title=f"{q['category']} Quiz: Can You Score {n}/{n}? #Shorts"[:100],
                      description=q["caption"] + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
-                     ig_caption=q["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
+                     ig_caption=capq["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                      privacy="public", platforms=platforms(q["category"])), tag)
 
 # dates listed in data/rebuild.txt are rebuilt once (old release deleted), e.g. after a change to how videos look
