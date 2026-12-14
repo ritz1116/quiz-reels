@@ -107,6 +107,22 @@ def build_puzzle(d, script, k, kind="", speed=False):
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
                      privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 
+FINDIT_YT_START = datetime.date(2026, 12, 15)
+
+def build_findit_yt(d):
+    """weekday evening extra for YouTube only: a hard Find it (YouTube's best format in the 8-14 Dec review:
+    ~1,100-1,300 views each and the most new subscribers). Its own level series (K from 200) so it never repeats the noon ones."""
+    tag = f"findit-yt-{d}"; out = os.path.abspath(f"out/{tag}"); k = 200 + (d - FINDIT_YT_START).days
+    subprocess.run([sys.executable, "findit.py"], check=True, cwd="puzzles",
+                   env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND="", PUZZLE_PREV="",
+                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE=""))
+    m = json.load(open(f"{out}/meta.json"))
+    subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
+                    "--notes", f"findit.py #{k}, YouTube only"], check=True)
+    schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
+                     description=m["caption"] + "\n\n" + " ".join(m["hashtags"]) + "\n\nNew puzzles every day - subscribe to QuizNova!",
+                     ig_caption="", privacy="public", platforms="yt"), tag, "eve")
+
 LONG_SKIP = {"2026-12-12"}  # that Saturday's long quiz was posted early, on 10 Dec
 
 def build_long(d):
@@ -115,9 +131,10 @@ def build_long(d):
     subprocess.run([sys.executable, "long_quiz.py"], check=True, cwd="puzzles",
                    env=dict(os.environ, LONG_DATE=str(d), LONG_OUT=out, KOKORO_DIR=os.path.abspath(".kokoro")))
     m = json.load(open(f"{out}/meta.json"))
-    subprocess.run(["gh", "release", "create", tag, f"{out}/long.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
+    subprocess.run(["gh", "release", "create", tag, f"{out}/long.mp4", f"{out}/meta.json", f"{out}/thumbnail.jpg", "--repo", repo, "--title", tag,
                     "--notes", f"{m['topic']} long quiz, {m['minutes']} min"], check=True)
-    schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/long.mp4", title=m["title"][:100],
+    schedule(d, dict(thumbnail_url=f"https://github.com/{repo}/releases/download/{tag}/thumbnail.jpg",
+                     video_url=f"https://github.com/{repo}/releases/download/{tag}/long.mp4", title=m["title"][:100],
                      description=m["description"], ig_caption="", privacy="public", platforms="yt"), tag, "eve")
 
 def build_quiz(d):
@@ -185,6 +202,8 @@ for d in (today, today + datetime.timedelta(days=1)):
         script, k, kind = puzzle_for(d); build_puzzle(d, script, k, kind); built.append(f"{d} {kind or 'find it'} puzzle")
     if d.weekday() in (5, 6) and str(d) not in LONG_SKIP and not release_exists(f"long-{d}") and not too_late(d, "eve"):
         build_long(d); built.append(f"{d} long quiz")
+    if d.weekday() < 5 and d >= FINDIT_YT_START and not release_exists(f"findit-yt-{d}") and not too_late(d, "eve"):
+        build_findit_yt(d); built.append(f"{d} YouTube Find it")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
     # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
 print("built:", built or "nothing")

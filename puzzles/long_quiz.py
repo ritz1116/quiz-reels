@@ -102,12 +102,64 @@ def picture(x):
     if x["cat"] == "human_body": return "🫀🧠🦴🩺🧬💪"[len(x["q"]) % 6]
     return CAT_ICON.get(x["cat"], "❓")
 
-TOPIC, META, QS = pick()
+
+# ---------------- Sunday: "Guess the Country by its Flag", 50 flags, 3 seconds each ----------------
+# The format the big quiz channels win with on YouTube ("guess the ..." with a picture and a short timer).
+FLAG_TIERS = {  # alpha-2 code: name
+ 0: dict(US="USA", GB="United Kingdom", JP="Japan", CA="Canada", BR="Brazil", IN="India", FR="France", DE="Germany", IT="Italy",
+         CN="China", AU="Australia", ES="Spain", MX="Mexico", KR="South Korea", CH="Switzerland", ZA="South Africa", AR="Argentina",
+         RU="Russia", GR="Greece", SE="Sweden", PT="Portugal", NL="Netherlands", TR="Turkey", EG="Egypt", JM="Jamaica", IE="Ireland",
+         NZ="New Zealand", PK="Pakistan", SA="Saudi Arabia", IL="Israel", NO="Norway", BE="Belgium", PL="Poland", UA="Ukraine"),
+ 1: dict(DK="Denmark", FI="Finland", AT="Austria", CZ="Czechia", HU="Hungary", RO="Romania", HR="Croatia", NG="Nigeria", KE="Kenya",
+         GH="Ghana", ET="Ethiopia", MA="Morocco", VN="Vietnam", TH="Thailand", ID="Indonesia", MY="Malaysia", PH="Philippines",
+         SG="Singapore", NP="Nepal", LK="Sri Lanka", BD="Bangladesh", IR="Iran", IQ="Iraq", AE="UAE", QA="Qatar", CU="Cuba",
+         CO="Colombia", CL="Chile", PE="Peru", VE="Venezuela", IS="Iceland", LU="Luxembourg", MC="Monaco", SN="Senegal", TN="Tunisia"),
+ 2: dict(TD="Chad", KZ="Kazakhstan", BT="Bhutan", MN="Mongolia", BB="Barbados", BZ="Belize", ER="Eritrea", PG="Papua New Guinea",
+         KI="Kiribati", SC="Seychelles", MK="North Macedonia", KG="Kyrgyzstan", BN="Brunei", LA="Laos", CI="Ivory Coast",
+         ML="Mali", GN="Guinea", BF="Burkina Faso", BJ="Benin", CM="Cameroon", GA="Gabon", MW="Malawi", MZ="Mozambique",
+         ZM="Zambia", ZW="Zimbabwe", NA="Namibia", BW="Botswana", LS="Lesotho", SZ="Eswatini", MU="Mauritius", MV="Maldives",
+         FJ="Fiji", WS="Samoa", TO="Tonga", VU="Vanuatu", SB="Solomon Islands", UY="Uruguay", PY="Paraguay", BO="Bolivia",
+         EC="Ecuador", GY="Guyana", SR="Suriname", TT="Trinidad and Tobago", HN="Honduras", NI="Nicaragua", SV="El Salvador",
+         GT="Guatemala", CR="Costa Rica", PA="Panama", DO="Dominican Republic", HT="Haiti", BS="Bahamas", LV="Latvia",
+         LT="Lithuania", EE="Estonia", SK="Slovakia", SI="Slovenia", RS="Serbia", BA="Bosnia", AL="Albania", ME="Montenegro",
+         MD="Moldova", BY="Belarus", GE="Georgia", AM="Armenia", AZ="Azerbaijan", UZ="Uzbekistan", TJ="Tajikistan", TM="Turkmenistan",
+         AF="Afghanistan", MM="Myanmar", KH="Cambodia", OM="Oman", YE="Yemen", JO="Jordan", LB="Lebanon", SY="Syria", KW="Kuwait",
+         BH="Bahrain", LY="Libya", SD="Sudan", SO="Somalia", UG="Uganda", RW="Rwanda", TZ="Tanzania", AO="Angola", MG="Madagascar")}
+LOOKALIKE = {"ID": ["MC", "PL"], "MC": ["ID", "PL"], "RO": ["TD", "AD"], "TD": ["RO", "ML"], "AU": ["NZ"], "NZ": ["AU"],
+             "IE": ["CI", "IT"], "CI": ["IE", "IT"], "IT": ["IE", "MX"], "MX": ["IT"], "NL": ["LU", "PY"], "LU": ["NL"],
+             "SN": ["ML", "GN"], "ML": ["SN", "GN"], "GN": ["ML", "SN"], "NO": ["IS", "DK"], "IS": ["NO", "FI"],
+             "VE": ["CO", "EC"], "CO": ["EC", "VE"], "EC": ["CO", "VE"], "SI": ["SK", "RS"], "SK": ["SI", "RS"]}
+FLAG_NAME = {c: n for t in FLAG_TIERS.values() for c, n in t.items()} | {"AD": "Andorra"}
+def flag_emoji(code): return "".join(chr(0x1F1E6 + ord(ch) - 65) for ch in code)
+
+def pick_flags():
+    up = os.path.join(ROOT, "data/long_used.json"); used = set(json.load(open(up))) if os.path.exists(up) else set()
+    rnd = random.Random("flags" + str(DAY)); qs = []
+    for tier, n in ((0, 17), (1, 17), (2, 16)):
+        pool = list(FLAG_TIERS[tier]); fresh = [c for c in pool if f"flag:{c}" not in used]
+        if len(fresh) < n: used -= {f"flag:{c}" for c in pool}; fresh = pool
+        for code in rnd.sample(fresh, n):
+            wrong = [c for c in LOOKALIKE.get(code, []) if c in FLAG_NAME][:2]
+            while len(wrong) < 3:
+                c = rnd.choice(pool)
+                if c != code and c not in wrong: wrong.append(c)
+            opts = [FLAG_NAME[code]] + [FLAG_NAME[c] for c in wrong]
+            qs.append(dict(cat="flags", q="Which country's flag is this?", o=opts, c=0, code=code, level=tier))
+    used |= {f"flag:{x['code']}" for x in qs}
+    if "preview" not in sys.argv: json.dump(sorted(used), open(up, "w"), ensure_ascii=False, indent=0)
+    return "flags", ("FLAG QUIZ", "Guess the Country by its Flag 🌍 50 Flags, Easy to Impossible",
+                     ["#flagquiz", "#guesstheflag", "#geography"], ["🌍"]), qs
+
+FLAGS_SUNDAY = DAY.weekday() == 6 and DAY >= datetime.date(2026, 12, 20)
+TOPIC, META, QS = pick_flags() if FLAGS_SUNDAY else pick()
+NQ = len(QS)
+if FLAGS_SUNDAY: THINK = 3.0
 random.seed(str(DAY))
 CARDS = []
 for i, x in enumerate(QS):
     right = x["o"][x["c"]]; opts = list(x["o"]); random.shuffle(opts)
-    CARDS.append(dict(q=x["q"], opts=opts, ans=opts.index(right), pic=picture(x), level=i // 10, n=i + 1))
+    CARDS.append(dict(q=x["q"], opts=opts, ans=opts.index(right), n=i + 1,
+                      pic=flag_emoji(x["code"]) if x.get("code") else picture(x), level=x.get("level", i // 10)))
 LEVELS = [("EASY", (60, 200, 110)), ("MEDIUM", (255, 170, 40)), ("HARD", (240, 70, 80))]
 
 # ---------------- voice ----------------
@@ -120,11 +172,12 @@ def synth():
         if not os.path.exists(p): urllib.request.urlretrieve("https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/" + f, p)
     from kokoro_onnx import Kokoro
     k = Kokoro(os.path.join(md, "kokoro-v1.0.onnx"), os.path.join(md, "voices-v1.0.bin"))
-    L = {"intro": "Only one in a hundred people get all thirty right. Two seconds each. Go!",
-         "end": "How many did you get out of thirty? Tell us your score in the comments, and subscribe to QuizNova for a new quiz every weekend!"}
+    words = {30: "thirty", 50: "fifty"}.get(NQ, str(NQ)); secs = {2.0: "Two", 3.0: "Three"}.get(THINK, str(THINK))
+    L = {"intro": f"Only one in a hundred people get all {words} right. {secs} seconds each. Go!",
+         "end": f"How many did you get out of {words}? Tell us your score in the comments, and subscribe to QuizNova for a new quiz every weekend!"}
     for c in CARDS:
-        L[f"q{c['n']}"] = f"{c['n']}. {c['q']}"
-        L[f"a{c['n']}"] = f"{'ABCD'[c['ans']]}, {c['opts'][c['ans']]}!"
+        L[f"q{c['n']}"] = f"{c['n']}." if FLAGS_SUNDAY else f"{c['n']}. {c['q']}"
+        L[f"a{c['n']}"] = f"{c['opts'][c['ans']]}!" if FLAGS_SUNDAY else f"{'ABCD'[c['ans']]}, {c['opts'][c['ans']]}!"
     for key, text in L.items():
         s, sr = k.create(text, voice=VOICE, speed=1.1, lang="en-gb")
         ab = np.abs(s); ix = np.where(ab > 0.01)[0]; s = s[max(0, ix[0] - 400):ix[-1] + 1600]
@@ -164,7 +217,7 @@ def wrap(text, f, width):
 def card_base(c, reveal):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); lvname, lvcol = LEVELS[c["level"]]
     d.rounded_rectangle((60, 40, 400, 120), 40, fill=lvcol + (255,)); tc(d, 230, 80, f"LEVEL {c['level'] + 1}: {lvname}", F('ExtraBold', 38), (255, 255, 255))
-    d.rounded_rectangle((1560, 40, 1860, 120), 40, fill=(255, 255, 255, 235)); tc(d, 1710, 80, f"Question {c['n']}/30", F('ExtraBold', 38), (40, 40, 80))
+    d.rounded_rectangle((1560, 40, 1860, 120), 40, fill=(255, 255, 255, 235)); tc(d, 1710, 80, f"{'Flag' if FLAGS_SUNDAY else 'Question'} {c['n']}/{NQ}", F('ExtraBold', 38), (40, 40, 80))
     d.rounded_rectangle((60, 150, 1860, 340), 40, fill=(255, 255, 255, 245))
     f = F('ExtraBold', 62); lines = wrap(c["q"], f, 1700)
     while len(lines) > 2 and f.size > 40: f = F('ExtraBold', f.size - 4); lines = wrap(c["q"], f, 1700)
@@ -189,14 +242,15 @@ def intro_frame(u):
     s = 0.6 + 0.4 * back(min(1, u / 0.35)); bw, bh = 1500 * s, 330 * s; cx, cy = 960, 560
     d.rounded_rectangle((cx - bw / 2 + 12, cy - bh / 2 + 14, cx + bw / 2 + 12, cy + bh / 2 + 14), 50, fill=(0, 0, 0, 120))
     d.rounded_rectangle((cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2), 50, fill=(255, 220, 60, 250), outline=(255, 255, 255, 255), width=10)
-    tc(d, cx, cy - 55 * s, "ONLY 1% GET 30/30", F('ExtraBold', int(120 * s)), (40, 30, 60))
-    tc(d, cx, cy + 85 * s, f"{META[0].title().replace('Gk ', 'GK ')}  ·  2 seconds each  ·  Keep score!", F('Bold', int(50 * s)), (60, 50, 80))
+    tc(d, cx, cy - 55 * s, f"ONLY 1% GET {NQ}/{NQ}", F('ExtraBold', int(120 * s)), (40, 30, 60))
+    tc(d, cx, cy + 85 * s, f"{META[0].title().replace('Gk ', 'GK ')}  ·  {int(THINK)} seconds each  ·  Keep score!", F('Bold', int(50 * s)), (60, 50, 80))
     return Image.alpha_composite(im, ov).convert("RGB")
 
 def end_frame(u):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     tc(d, 960, 200, "How many did you get?", F('ExtraBold', 100), (255, 255, 255))
-    rows = [("27-30", "Genius", (60, 210, 110)), ("20-26", "Expert", (60, 170, 255)), ("10-19", "Good Effort", (255, 190, 40)), ("0-9", "Try Again!", (255, 90, 90))]
+    b = [round(NQ * f) for f in (0.9, 0.67, 0.34)]
+    rows = [(f"{b[0]}-{NQ}", "Genius", (60, 210, 110)), (f"{b[1]}-{b[0] - 1}", "Expert", (60, 170, 255)), (f"{b[2]}-{b[1] - 1}", "Good Effort", (255, 190, 40)), (f"0-{b[2] - 1}", "Try Again!", (255, 90, 90))]
     for k, (sc, nm, col) in enumerate(rows):
         a = int(255 * eout(seg(u, 0.4 + 0.25 * k, 0.8 + 0.25 * k))); y = 360 + k * 150
         d.rounded_rectangle((460, y, 1460, y + 120), 60, fill=col + (a,)); tc(d, 640, y + 60, sc, F('ExtraBold', 60), (255, 255, 255, a)); tc(d, 1100, y + 60, nm, F('ExtraBold', 60), (255, 255, 255, a))
@@ -253,18 +307,41 @@ def render():
     if os.path.getsize(f"{D}/long.mp4") > MAX_BYTES: sys.exit("long video still over the 5 MB posting limit")
     return total
 
+def thumbnail():
+    """1280x720 custom thumbnail: the big challenge line, three pictures, a bright frame. Long videos live on search
+    and suggested views, where the thumbnail decides the click."""
+    from PIL import ImageFilter
+    im = BG.copy().convert("RGBA"); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rectangle((0, 0, W, H), outline=(255, 220, 60, 255), width=28)
+    title = {"flags": "GUESS THE FLAG", "human_body": "HUMAN BODY QUIZ", "space": "SPACE QUIZ", "world_capitals": "COUNTRIES QUIZ",
+             "cricket": "CRICKET QUIZ", "mythology": "MYTHOLOGY QUIZ"}.get(TOPIC, "GK QUIZ")
+    f = F('ExtraBold', 190)
+    while f.getlength(title) > W - 160: f = F('ExtraBold', f.size - 6)
+    for dx, dy in ((8, 10),): tc(d, 960 + dx, 190 + dy, title, f, (0, 0, 0, 160))
+    tc(d, 960, 190, title, f, (255, 255, 255, 255))
+    d.rounded_rectangle((560, 860, 1360, 1010), 75, fill=(240, 60, 70, 255)); tc(d, 960, 935, f"ONLY 1% GET {NQ}/{NQ}", F('ExtraBold', 76), (255, 255, 255, 255))
+    im = Image.alpha_composite(im, ov)
+    pics = list(dict.fromkeys(c["pic"] for c in CARDS))
+    pics = (pics[:1] + pics[len(pics) // 2:len(pics) // 2 + 1] + pics[-1:]) if len(pics) >= 3 else (pics + META[3] * 3)[:3]
+    for k, e in enumerate(pics): paste_emoji(im, e, 420 + k * 540, 560, 300)
+    im.convert("RGB").resize((1280, 720), Image.LANCZOS).save(f"{D}/thumbnail.jpg", quality=90)
+
 def write_meta(total):
+    thumbnail()
     seq = timeline(); chapters = ["0:00 Start"]
     for lv, name in enumerate(["Easy", "Medium", "Hard"]):
-        t = int(next(x[1] for x in seq if x[0] == f"c{lv * 10 + 1}")); chapters.append(f"{t // 60}:{t % 60:02d} Level {lv + 1}: {name}") if lv else None
+        first = next((c for c in CARDS if c["level"] == lv), None)
+        if lv and first:
+            t = int(next(x[1] for x in seq if x[0] == f"c{first['n']}")); chapters.append(f"{t // 60}:{t % 60:02d} Level {lv + 1}: {name}")
     tags = ["#quiz", "#quiznova", "#familyquiz"] + META[2]
-    desc = (f"How many can you get right? 30 questions, easy to hard, 2 seconds each. Play with your family and comment your score out of 30! 👇\n\n"
+    what = "flags" if FLAGS_SUNDAY else "questions"
+    desc = (f"How many can you get right? {NQ} {what}, easy to hard, {int(THINK)} seconds each. Play with your family and comment your score out of {NQ}! 👇\n\n"
             + "\n".join(chapters) + "\n\nNew long quiz every Saturday and Sunday, and a short quiz every day. Subscribe to QuizNova!\n\n" + " ".join(tags))
     json.dump(dict(title=META[1][:100], description=desc, tags=tags, topic=TOPIC, minutes=round(total / 60, 1),
                    questions=[f"{c['q']} -> {c['opts'][c['ans']]}" for c in CARDS]), open(f"{D}/meta.json", "w"), ensure_ascii=False, indent=1)
 
 if __name__ == "__main__":
     if "preview" in sys.argv:
-        card_base(CARDS[5], False).save(f"{D}/p_q.jpg"); card_base(CARDS[25], True).save(f"{D}/p_a.jpg"); intro_frame(0.5).save(f"{D}/p_intro.jpg")
+        card_base(CARDS[5], False).save(f"{D}/p_q.jpg"); card_base(CARDS[-5], True).save(f"{D}/p_a.jpg"); intro_frame(0.5).save(f"{D}/p_intro.jpg"); thumbnail()
         print(TOPIC, [c["pic"] + " " + c["q"] for c in CARDS]); sys.exit()
     synth(); total = render(); write_meta(total); print("done", round(total / 60, 1), "min")
