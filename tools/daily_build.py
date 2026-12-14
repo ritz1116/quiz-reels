@@ -50,7 +50,19 @@ def queued_for(d):
     import glob
     return any(json.load(open(f)).get("post_on") == str(d) for f in glob.glob("data/queue/*.json"))
 
+def tidy_ig(cap):
+    """Instagram: at most 5 hashtags a post (since Dec 2025), and an ask to send it on.
+    DM sends are the strongest signal for reaching non-followers."""
+    import re
+    if not cap: return cap
+    tags = re.findall(r"#\w+", cap); keep = (["#quiznova"] if "#quiznova" in tags else []); keep = [t for t in tags if t != "#quiznova"][:5 - len(keep)] + keep
+    body = re.sub(r"[ \t]*#\w+", "", cap).rstrip()
+    send = "📩 Send this to a friend who thinks they'd get them all."
+    if send not in body: body = body.replace("\n\nFollow @itsquiznova", "\n\n" + send + "\nFollow @itsquiznova", 1) if "\n\nFollow @itsquiznova" in body else body + "\n\n" + send
+    return body + "\n\n" + " ".join(keep)
+
 def schedule(d, payload, tag, slot="am"):
+    payload = dict(payload, ig_caption=tidy_ig(payload.get("ig_caption")))
     if d == today and now.strftime("%H:%M") >= SLOTS[slot]:
         req = urllib.request.Request(hook, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         print("late build, posting now:", urllib.request.urlopen(req, timeout=120).read().decode())
