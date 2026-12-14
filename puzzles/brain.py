@@ -2,10 +2,10 @@
 
 Each video: 4 traps, 2 seconds to answer, then the answer with a one-line reason; the 4th is left open for the
 comments and answered at the start of the next day's puzzle. Voice-over by Kokoro.
-  PUZZLE_KIND = maths | english | science     PUZZLE_K = number of this video in its series (fresh content)
+  PUZZLE_KIND = maths | english | science | myth | illusion     PUZZLE_K = number of this video in its series (fresh content)
   PUZZLE_PREV = "Yesterday's answer: ..." (optional)   PUZZLE_OUT = output folder
 """
-import os, sys, json, random
+import os, sys, json, random, math
 import numpy as np, soundfile as sf
 from kit import *
 
@@ -149,9 +149,131 @@ def bank_cards(bank):
             cards.append(dict(q=q, opts=opts, ans=ans, say=say, why=why, say_ans=f"{opts[ans]}! {why}."))
     return cards
 
+
+MYTHS = [  # claim, picture, answer (0 = Myth, 1 = Fact), reason
+    ("We only use 10%\nof our brain", "🧠", 0, "Scans show we use almost all of it"),
+    ("Octopuses have\nthree hearts", "🐙", 1, "Two for the gills, one for the body"),
+    ("Goldfish have a\n3-second memory", "🐟", 0, "They remember things for months"),
+    ("Bananas are\nberries", "🍌", 1, "Botanically, yes. Strawberries are not!"),
+    ("Bulls get angry at\nthe colour red", "🐂", 0, "They react to the cape's movement"),
+    ("A day on Venus is\nlonger than its year", "🪐", 1, "It spins slower than it orbits the Sun"),
+    ("Bats are\nblind", "🦇", 0, "Bats can see; many also use echolocation"),
+    ("Sharks are older\nthan trees", "🦈", 1, "Sharks came about 50 million years earlier"),
+    ("Cracking knuckles\ncauses arthritis", "🤜", 0, "Studies have found no link"),
+    ("Wombat poop is\ncube-shaped", "🟫", 1, "Their gut shapes it into cubes"),
+    ("You lose most body\nheat through your head", "🧢", 0, "No more than any other uncovered skin"),
+    ("The Eiffel Tower is\ntaller in summer", "🗼", 1, "Heat makes the iron expand"),
+    ("Swallowed gum stays\ninside you for 7 years", "🍬", 0, "It passes through in a few days"),
+    ("Sea otters hold hands\nwhen they sleep", "🦦", 1, "So they don't drift apart"),
+    ("Camels store water\nin their humps", "🐪", 0, "The humps store fat"),
+    ("Scotland's national\nanimal is the unicorn", "🦄", 1, "It has been since the 1300s"),
+    ("Shaving makes hair\ngrow back thicker", "🪒", 0, "It only feels coarser at the cut tip"),
+    ("There are more trees on\nEarth than stars in our galaxy", "🌳", 1, "About 3 trillion trees vs a few hundred billion stars"),
+    ("Different parts of the tongue\ntaste different flavours", "👅", 0, "Every part tastes every flavour"),
+    ("Koalas sleep up to\n20 hours a day", "🐨", 1, "Their leafy diet gives little energy"),
+    ("Lightning never strikes\nthe same place twice", "⚡", 0, "Tall towers get hit many times a year"),
+    ("A group of flamingos is\ncalled a flamboyance", "🦩", 1, "Yes, really"),
+    ("The Great Wall is visible\nfrom space by eye", "🧱", 0, "It's far too narrow to see from orbit"),
+    ("Honey can last\nfor thousands of years", "🍯", 1, "Edible honey was found in ancient tombs"),
+    ("Ostriches bury their\nheads in the sand", "🐦", 0, "They lower their heads to tend their eggs"),
+    ("Your stomach lining renews\nevery few days", "🍽️", 1, "Its cells are replaced every 3 to 5 days"),
+    ("Sugar makes children\nhyperactive", "🍭", 0, "Controlled studies find no effect"),
+    ("Some metals explode\nin water", "💥", 1, "Sodium and potassium react violently"),
+]
+
+def myth_cards():
+    n = len(MYTHS); cards = []
+    for j in range(4):
+        claim, pic, ans, why = MYTHS[(K * 4 + j) % n]; spoken = claim.replace("\n", " ")
+        c = dict(q=claim, pic=pic, opts=["Myth", "Fact"], ans=ans)
+        if j == 3:
+            c.update(open=True, answer=["Myth", "Fact"][ans], say=f"Last one. {spoken}. Myth or fact? Comment it. The answer is in tomorrow's puzzle!")
+        else:
+            c.update(say=f"{spoken}. Myth or fact?", why=why, say_ans=f"{['Myth', 'Fact'][ans]}! {why}.")
+        cards.append(c)
+    return cards
+
+# ---- optical illusions: each is drawn so that the truth is sometimes "the same" and sometimes really different ----
+def _rng(j): return random.Random(K * 10 + j + 7)
+
+def ill_lines(j):
+    trick = _rng(j).random() < 0.5   # trick: the line that LOOKS shorter really is longer
+    L1 = 520; L2 = int(L1 * 1.08) if trick else L1
+    def draw(img, d, a):
+        for y, L, out in ((560, L1, True), (900, L2, False)):
+            x0, x1 = W / 2 - L / 2, W / 2 + L / 2; col = A(CREAM, a); f = 70 if out else -70
+            d.line([(x0, y), (x1, y)], fill=col, width=12)
+            for x, s in ((x0, -1), (x1, 1)):
+                d.line([(x, y), (x + s * f, y - 70)], fill=col, width=12); d.line([(x, y), (x + s * f, y + 70)], fill=col, width=12)
+            d.text((140, y), "A" if out else "B", font=F('ExtraBold', 64), fill=A(YEL, a), anchor="mm")
+    ans = 1 if trick else 2
+    return dict(q="Which line is longer?", draw=draw, opts=["Line A", "Line B", "Both the same"], ans=ans,
+                why="B is really longer: the arrows fool you" if trick else "They are exactly the same length",
+                say="Which line is longer? A, B, or are they the same?")
+
+def ill_circles(j):
+    trick = _rng(j).random() < 0.5   # trick: the orange circle that LOOKS smaller really is bigger
+    r1 = 62; r2 = r1 if not trick else int(r1 * 1.1)
+    def draw(img, d, a):
+        for cx, r, ring, rr, lab in ((300, r2, 150, 62, "A"), (780, r1, 112, 22, "B")):
+            cy = 760; k = 6 if rr > 40 else 8
+            for m in range(k):
+                ang = 2 * math.pi * m / k; x, y = cx + ring * math.cos(ang), cy + ring * math.sin(ang)
+                d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=A((120, 150, 230), a))
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=A((255, 150, 40), a))
+            d.text((cx, cy + 290), lab, font=F('ExtraBold', 64), fill=A(YEL, a), anchor="mm")
+    ans = 0 if trick else 2
+    return dict(q="Which orange circle is bigger?", draw=draw, opts=["Circle A", "Circle B", "Both the same"], ans=ans,
+                why="A is really bigger: big neighbours shrink it" if trick else "They are exactly the same size",
+                say="Which orange circle is bigger? A, B, or the same?")
+
+def ill_grey(j):
+    trick = _rng(j).random() < 0.5   # trick: the square that LOOKS darker really is lighter
+    g = 128; gA = g + 14 if trick else g
+    def draw(img, d, a):
+        for x0 in range(140, W - 140):
+            v = int(245 - 225 * (x0 - 140) / (W - 280)); d.line([(x0, 420), (x0, 1100)], fill=A((v, v, v), a))
+        for cx, gv, lab in ((330, gA, "A"), (750, g, "B")):
+            d.rectangle((cx - 110, 650, cx + 110, 870), fill=A((gv, gv, gv), a))
+            d.text((cx, 1000), lab, font=F('ExtraBold', 64), fill=A((200, 40, 60), a), anchor="mm")
+    ans = 0 if trick else 2
+    return dict(q="Which grey square is lighter?", draw=draw, opts=["Square A", "Square B", "Both the same"], ans=ans,
+                why="A is really lighter: the light background hides it" if trick else "They are exactly the same grey",
+                say="Which grey square is lighter? A, B, or the same?")
+
+def ill_parallel(j):
+    trick = _rng(j).random() < 0.35   # trick: the lines really are not parallel
+    tilt = 10 if trick else 0
+    def draw(img, d, a):
+        for k, x in enumerate((330, 540, 750)):
+            dx = tilt if k == 1 else 0
+            d.line([(x - dx, 430), (x + dx, 1090)], fill=A(CREAM, a), width=10)
+            for m in range(9):
+                y = 470 + m * 75; s = 1 if k % 2 == 0 else -1
+                d.line([(x - 45, y - 30 * s), (x + 45, y + 30 * s)], fill=A(CREAM, a), width=7)
+    ans = 1 if trick else 0
+    return dict(q="Are the 3 long lines parallel?", draw=draw, opts=["Yes, parallel", "No, they lean", "Can't tell"], ans=ans,
+                why="The middle one really leans" if trick else "They are perfectly parallel",
+                say="Are the three long lines parallel?")
+
+def illusion_cards():
+    kinds = [ill_lines, ill_circles, ill_grey, ill_parallel]; r = random.Random(K); r.shuffle(kinds)
+    cards = []
+    for j, mk in enumerate(kinds):
+        c = mk(j)
+        if j == 3:
+            c.update(open=True, answer=f"{'ABC'[c['ans']]}) {c['opts'][c['ans']]}",
+                     say="Last one. " + c["say"] + " Comment A, B or C. The answer is in tomorrow's puzzle!")
+        else:
+            c["say_ans"] = f"{c['opts'][c['ans']]}! {c['why']}."
+        cards.append(c)
+    return cards
+
 CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Only 1 in 100 get all 4", voice="am_puck", cards=maths_cards),
        "english": dict(tag="ENGLISH", bg=((90, 30, 70), (30, 8, 26)), hook="90% get number 3 wrong", voice="bf_emma", cards=lambda: bank_cards(ENGLISH)),
-       "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="Most adults get one wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE))}[KIND]
+       "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="Most adults get one wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
+       "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Only 1 in 20 get all 4", voice="bf_emma", cards=myth_cards),
+       "illusion": dict(tag="ILLUSION", bg=((20, 30, 40), (6, 8, 12)), hook="Your eyes WILL lie to you", voice="am_puck", cards=illusion_cards)}[KIND]
 CARDS = CFG["cards"]()
 
 # ---------------- voice ----------------
@@ -218,26 +340,34 @@ def make_frame():
             return img.convert('RGB')
         i = max([k for k in range(n) if t >= T[k][0]] or [0]); q0, th0, r0, e0 = T[i]; c = CARDS[i]; u = max(0.0, t - q0)
         a = eout(seg(u, 0, .35)); rv = eout(seg(t, r0, r0 + .3)) if (t >= r0 and not c.get("open")) else 0.0
-        spaced(d, 130, f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
+        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
         for k in range(n):
             x = W / 2 + (k - (n - 1) / 2) * 56; col = GREEN if k < i else (YEL if k == i else (90, 96, 130))
             d.ellipse((x - 12, 203, x + 12, 227), fill=col)
         if c.get("rows"):
             draw_fruit(img, d, c, a); text_c(d, 290, c["q"], F('ExtraBold', 70), A(CREAM, a)); oy = 1210; compact = True
+        elif c.get("draw"):
+            c["draw"](img, d, a); f = F('ExtraBold', 70)
+            while f.getlength(c["q"]) > W - 120: f = F('ExtraBold', f.size - 4)
+            text_c(d, 290, c["q"], f, A(CREAM, a)); oy = 1170; compact = True
         else:
-            lines = c["q"].split("\n"); fs = 96 if len(lines) == 1 and len(c["q"]) < 22 else 64
+            lines = c["q"].split("\n"); fs = 96 if len(lines) == 1 and len(c["q"]) < 22 else 64; y0 = 470
+            if c.get("pic"): paste_emoji(img, c["pic"], W / 2, 420, int(190 * (0.6 + 0.4 * back(seg(u, 0, .4))))); y0 = 610
             for j, l in enumerate(lines):
                 f = F('ExtraBold', fs)
                 while f.getlength(l) > W - 120: f = F('ExtraBold', f.size - 4)
-                text_c(d, 470 + j * (fs + 22), l, f, A(CREAM, a))
-            oy = 470 + len(lines) * (fs + 22) + 90; compact = False
+                text_c(d, y0 + j * (fs + 22), l, f, A(CREAM, a))
+            oy = y0 + len(lines) * (fs + 22) + 90; compact = False
         pills(d, oy, c["opts"], c.get("ans"), eout(seg(u, .3, .7)), rv, size=56 if compact else 60, step=118 if compact else 150, hh=100 if compact else 120)
-        if th0 <= t < r0: timer(d, t, th0, r0, W / 2, min(oy + 520, 1600), R=62, a=1.0)
-        if rv > 0: text_c(d, min(oy + 470, 1640), c["why"], F('SemiBold', 46), A(YEL, rv))
+        if th0 <= t < r0: timer(d, t, th0, r0, W / 2, min(oy + len(c["opts"]) * (118 if compact else 150) + 120, 1600), R=62, a=1.0)
+        if rv > 0:
+            f = F('SemiBold', 46)
+            while f.getlength(c["why"]) > W - 100: f = F('SemiBold', f.size - 2)
+            text_c(d, min(oy + len(c["opts"]) * (118 if compact else 150) + 60, 1640), c["why"], f, A(YEL, rv))
         if c.get("open") and t >= r0:
             p = eout(seg(t, r0, r0 + .35))
             d.rounded_rectangle((90, 1700, W - 90, 1850), 40, fill=A((255, 196, 40), p))
-            text_c(d, 1722, "A, B or C? Comment it!", F('ExtraBold', 60), A((24, 20, 40), p))
+            text_c(d, 1722, "MYTH or FACT? Comment it!" if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 60), A((24, 20, 40), p))
             text_c(d, 1792, "Answer in tomorrow's puzzle", F('Bold', 42), A((24, 20, 40), p))
         if t < 3.0:  # hook, then yesterday's answer
             h = min(ease(seg(t, .1, .35)), ease(seg(3.0 - t, 0, .3)))
@@ -262,9 +392,14 @@ if __name__ == "__main__":
         ev += [('whoosh', END), ('vo', END + 0.3, 'end')]
         out = render('puzzle', TOTAL, frame, ev, mood='bright', seed=11 + K)
         last = CARDS[-1]
-        json.dump(dict(title={"maths": "Maths Traps: Only 1 in 100 Get All 4 #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
-                              "science": "Science Traps: Most Adults Get One Wrong #Shorts"}[KIND],
-                       caption=f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!",
-                       hashtags=["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion", "#quiz", "#quiznova"],
+        title = {"maths": "Maths Traps: Only 1 in 100 Get All 4 #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
+                 "science": "Science Traps: Most Adults Get One Wrong #Shorts", "myth": "Myth or Fact? Only 1 in 20 Get All 4 #Shorts",
+                 "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts"}[KIND]
+        caption = {"myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
+                   "illusion": "4 optical illusions, 2 seconds each 👀 Trust your eyes? The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
+                   }.get(KIND, f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!")
+        tags = {"myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
+                }.get(KIND, ["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion"])
+        json.dump(dict(title=title, caption=caption, hashtags=tags + ["#quiz", "#quiznova"],
                        open_answer=last["answer"]), open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1)
         print(out)

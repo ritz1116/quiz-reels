@@ -27,10 +27,19 @@ def platforms(category):
 
 ROTATION_START = datetime.date(2026, 12, 11)
 
+ROTATION2_START = datetime.date(2026, 12, 16)
+
 def puzzle_for(d):
     """12:25 rotation from 11 Dec: maths -> English -> science -> hard Find it, fresh content each time (K = series number).
     Before that, Find it every day (Find it #0-#2 were posted 6, 9 and 10 Dec)."""
     if d < ROTATION_START: return "findit.py", (d - PUZZLE_START).days + 2, ""
+    if d >= ROTATION2_START:
+        # from 16 Dec: 6-day rotation. Myth or Fact (best reel of 8-14 Dec) and optical illusions join the traps and Find it.
+        # K carries on each series where the 4-day rotation left it, so nothing repeats.
+        order = ["english", "myth", "science", "illusion", "findit", "maths"]
+        base = {"english": 1, "science": 1, "findit": 4, "maths": 2, "myth": 0, "illusion": 0}
+        m = (d - ROTATION2_START).days; kind = order[m % 6]; k = base[kind] + m // 6
+        return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)
     n = (d - ROTATION_START).days
     kind = ["maths", "english", "science", "findit"][n % 4]
     return ("findit.py", n // 4 + 3, "") if kind == "findit" else ("brain.py", n // 4, kind)
