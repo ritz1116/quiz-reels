@@ -12,6 +12,13 @@ SPEED = os.environ.get("PUZZLE_MODE") == "speed"   # evening variant: 5 emoji le
 MED = [("869", "896"), ("181", "118"), ("525", "552"), ("606", "609"), ("717", "771"), ("383", "338"), ("959", "995"), ("242", "224")]
 HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("6", "8")]
 e, m, h = EASY[K % len(EASY)], MED[K % len(MED)], HARD[(K * 3) % len(HARD)]
+# Christmas week (16-26 Dec): festive look-alike emojis on the emoji levels and a Christmas hook in the title.
+# Seasonal searches peak in December; Find it is our best format, so it carries the theme.
+import datetime as _dt
+_PD = os.environ.get("PUZZLE_DATE", "")
+XMAS = bool(_PD) and "12-16" <= _PD[5:] <= "12-26"
+XMAS_EMOJI = [("🎄", "🌲"), ("🎅", "🤶"), ("⭐", "🌟"), ("🔔", "🔕"), ("⛄", "☃"), ("🎁", "📦"), ("🦌", "🐐"), ("🧤", "🧦")]
+if XMAS: e = XMAS_EMOJI[K % len(XMAS_EMOJI)]
 BG = make_bg(*[((34, 40, 92), (12, 14, 36)), ((88, 36, 120), (22, 10, 40)), ((14, 84, 96), (6, 28, 36)), ((120, 40, 40), (34, 10, 14)),
                ((20, 90, 60), (6, 30, 20)), ((60, 60, 70), (14, 14, 20))][K % 6])  # a different colour every video
 GX0, GX1, GY0, GY1 = 60, 1020, 430, 1600
@@ -24,6 +31,7 @@ LEVELS = [  # kind, crowd, odd, cols, rows, size, search seconds, label
 ]
 if SPEED:
     rs = random.Random(5000 + K); picks = rs.sample(EASY, 5)
+    if XMAS: picks = rs.sample(XMAS_EMOJI, 5)
     LEVELS = [("emoji", c, o, 8, 11, 90, 4, "Find the " + o) for c, o in picks]
 T = []; t = 0.0
 for L in LEVELS:
@@ -121,6 +129,9 @@ if SPEED:
     META = dict(title="Find It Speed Round: 5 Levels, 4 Seconds Each #Shorts",
                 caption=f"Speed round ⚡ 5 levels, 4 seconds each. Level 5: find the {LEVELS[-1][2]} 👀\n\nComment your score out of 5 👇 and tag the friend who'd get 5/5!",
                 hashtags=["#findit", "#speedround", "#brainteaser", "#puzzle", "#eyetest", "#quiznova"])
+if XMAS:
+    META = dict(META, title=META["title"].replace("Find the Odd One Out:", "Christmas Find It:").replace("Find It Speed Round:", "Christmas Find It Speed Round:"),
+                caption="🎄 Christmas edition! " + META["caption"], hashtags=["#christmas"] + [x for x in META["hashtags"] if x != "#opticalillusion"])
 if __name__ == "__main__":
     if sys.argv[1:] == ["preview"]:
         for tt in ((0.5, 5.0, 13.0, 24.0, T[-1][1] + 0.6) if SPEED else (0.5, 7.0, 16.0, 26.0)):

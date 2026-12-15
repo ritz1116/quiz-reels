@@ -97,7 +97,7 @@ def build_puzzle(d, script, k, kind="", speed=False):
     except Exception as ex: print("no previous puzzle answer:", ex)
     subprocess.run([sys.executable, script], check=True, cwd="puzzles",
                    env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND=kind, PUZZLE_PREV=prev,
-                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="speed" if speed else ""))
+                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="speed" if speed else "", PUZZLE_DATE=str(d)))
     m = json.load(open(f"{out}/meta.json"))
     note = f"{script} #{k}" + (f" - open answer: {m['open_answer']}" if m.get("open_answer") else "")
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag, "--notes", note], check=True)
@@ -115,7 +115,7 @@ def build_findit_yt(d):
     tag = f"findit-yt-{d}"; out = os.path.abspath(f"out/{tag}"); k = 200 + (d - FINDIT_YT_START).days
     subprocess.run([sys.executable, "findit.py"], check=True, cwd="puzzles",
                    env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND="", PUZZLE_PREV="",
-                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE=""))
+                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="", PUZZLE_DATE=str(d)))
     m = json.load(open(f"{out}/meta.json"))
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
                     "--notes", f"findit.py #{k}, YouTube only"], check=True)
