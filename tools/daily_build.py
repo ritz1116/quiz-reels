@@ -103,7 +103,7 @@ def build_puzzle(d, script, k, kind="", speed=False):
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag, "--notes", note], check=True)
     tags = " ".join(m["hashtags"])
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
-                     description=m["caption"] + "\n\n" + tags + "\n\nNew brain teaser every other day - subscribe to QuizNova!",
+                     description=m["caption"] + "\n\n" + tags + "\n\nNew brain teaser every day - subscribe to QuizNova!",
                      ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
                      privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 

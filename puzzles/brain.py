@@ -337,6 +337,11 @@ def make_frame():
             text_c(d, 820, f"Comment it + your answer to #{n}", F('Bold', 54), A(YEL, eout(seg(u, .4, .8))))
             text_c(d, 940, "Answer in tomorrow's puzzle", F('SemiBold', 50), A(MUTE, eout(seg(u, .8, 1.2))))
             text_c(d, 1150, "FOLLOW QUIZNOVA", F('ExtraBold', 76), A(CREAM, eout(seg(u, 1.2, 1.6))))
+            if PREV:  # yesterday's answer lives on the end card: it rewards watching to the end and keeps the first 3 s for the hook
+                h = eout(seg(u, 1.6, 2.0)); f = F('ExtraBold', 52)
+                while f.getlength(PREV) > W - 260 and f.size > 30: f = F('ExtraBold', f.size - 2)
+                d.rounded_rectangle((110, 1380, W - 110, 1500), 34, fill=A(YEL, h))
+                text_c(d, 1440 - f.size * 0.62, PREV, f, A((24, 20, 40), h))
             return img.convert('RGB')
         i = max([k for k in range(n) if t >= T[k][0]] or [0]); q0, th0, r0, e0 = T[i]; c = CARDS[i]; u = max(0.0, t - q0)
         a = eout(seg(u, 0, .35)); rv = eout(seg(t, r0, r0 + .3)) if (t >= r0 and not c.get("open")) else 0.0
@@ -369,9 +374,9 @@ def make_frame():
             d.rounded_rectangle((90, 1700, W - 90, 1850), 40, fill=A((255, 196, 40), p))
             text_c(d, 1722, "MYTH or FACT? Comment it!" if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 60), A((24, 20, 40), p))
             text_c(d, 1792, "Answer in tomorrow's puzzle", F('Bold', 42), A((24, 20, 40), p))
-        if t < 3.0:  # hook, then yesterday's answer
+        if t < 3.0:  # hook for the full first 3 s (yesterday's answer is on the end card)
             h = min(ease(seg(t, .1, .35)), ease(seg(3.0 - t, 0, .3)))
-            txt = PREV if (PREV and t >= 1.5) else CFG["hook"]
+            txt = CFG["hook"]
             f = F('ExtraBold', 56)
             while f.getlength(txt) > W - 260 and f.size > 30: f = F('ExtraBold', f.size - 2)
             d.rounded_rectangle((110, 1720, W - 110, 1840), 34, fill=A(YEL, h))
