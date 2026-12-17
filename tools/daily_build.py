@@ -180,7 +180,11 @@ def build_quiz(d):
     extra = dict(ig_video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz_ig.mp4") if ig else {}
     capq = ig or q
     schedule(d, dict(**extra, video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz.mp4",
-                     title=f"{q['category']} Quiz: Can You Score {n}/{n}? #Shorts"[:100],
+                     # statement titles, not questions: vidIQ's 2026 study of 4M uploads found question-ending titles
+                     # get ~18% fewer views; our best Shorts (Find it 'Only 1 in 50 Get All 3', 2.2k) are statements.
+                     # Two wordings alternate by day so the daily review can compare them.
+                     title=(f"{q['category']} Quiz: Only 1 in 10 Score {n}/{n} #Shorts" if d.toordinal() % 2 == 0
+                            else f"{q['category']} Quiz: Most People Miss Number {n} #Shorts")[:100],
                      description=q["caption"] + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
                      ig_caption=capq["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                      privacy="public", platforms=platforms(q["category"])), tag)
