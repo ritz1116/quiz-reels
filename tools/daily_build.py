@@ -151,10 +151,12 @@ def build_quiz(d):
         if y.get("open_last"):
             lq = y["questions"][-1]; q["prev_line"] = f"Yesterday's last question: {'ABC'[lq['answer']]}) {lq['options'][lq['answer']]}"
     except Exception as ex: print("no previous quiz answer:", ex)
+    # captions open with the topic keyword ("Human Body quiz"), not "Day 9 of 100": Instagram says caption keywords
+    # drive search/topic matching, and reels should make sense to strangers (most reach is non-followers)
     if q["open_last"]:
         lq = q["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        q["caption"] = (f"Day {day_no} of 100 🧠 Only 1 in 10 score 10/10.\n\nQ10: {lq['text']}\n{opts}\n\n"
+        q["caption"] = (f"{q['category']} quiz 🧠 Only 1 in 10 score 10/10 (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
     json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
@@ -164,7 +166,7 @@ def build_quiz(d):
     if q["open_last"] and platforms(q["category"]) != "yt":
         qi = dict(q, questions=q["questions"][5:]); lq = qi["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        qi["caption"] = (f"Day {day_no} of 100 🧠 Only 1 in 10 score 5/5.\n\nLast one: {lq['text']}\n{opts}\n\n"
+        qi["caption"] = (f"{q['category']} quiz 🧠 Only 1 in 10 score 5/5 (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
                          f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
         os.makedirs(f"{out}/ig", exist_ok=True); json.dump(qi, open(f"{out}/ig/quiz.json", "w"), indent=1, ensure_ascii=False)
         subprocess.run([sys.executable, "make_video.py", f"{out}/ig/quiz.json", f"{out}/ig"], check=True, env=env)
