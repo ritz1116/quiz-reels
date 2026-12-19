@@ -269,10 +269,12 @@ def illusion_cards():
         cards.append(c)
     return cards
 
-CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Only 1 in 100 get all 4", voice="am_puck", cards=maths_cards),
+# hooks/titles name one item (19 Dec review: "90% get number 3 wrong" English was the best trap puzzle on YouTube 1,581 and Instagram 1,218;
+# vague "1 in 20 get all 4" myth got 10 / 113). They point at the last, open item so viewers stay to the end and comment.
+CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Most people get number 4 wrong", voice="am_puck", cards=maths_cards),
        "english": dict(tag="ENGLISH", bg=((90, 30, 70), (30, 8, 26)), hook="90% get number 3 wrong", voice="bf_emma", cards=lambda: bank_cards(ENGLISH)),
-       "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="Most adults get one wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
-       "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Only 1 in 20 get all 4", voice="bf_emma", cards=myth_cards),
+       "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="90% get number 4 wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
+       "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Number 4 fools almost everyone", voice="bf_emma", cards=myth_cards),
        "illusion": dict(tag="ILLUSION", bg=((20, 30, 40), (6, 8, 12)), hook="Your eyes WILL lie to you", voice="am_puck", cards=illusion_cards)}[KIND]
 CARDS = CFG["cards"]()
 
@@ -397,8 +399,8 @@ if __name__ == "__main__":
         ev += [('whoosh', END), ('vo', END + 0.3, 'end')]
         out = render('puzzle', TOTAL, frame, ev, mood='bright', seed=11 + K)
         last = CARDS[-1]
-        title = {"maths": "Maths Traps: Only 1 in 100 Get All 4 #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
-                 "science": "Science Traps: Most Adults Get One Wrong #Shorts", "myth": "Myth or Fact? Only 1 in 20 Get All 4 #Shorts",
+        title = {"maths": "Maths Traps: Most People Get Number 4 Wrong #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
+                 "science": "Science Traps: 90% Get Number 4 Wrong #Shorts", "myth": "Myth or Fact: Number 4 Fools Almost Everyone #Shorts",
                  "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts"}[KIND]
         caption = {"myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
                    "illusion": "4 optical illusions, 2 seconds each 👀 Trust your eyes? The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
