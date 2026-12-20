@@ -20,15 +20,17 @@ THINK = 2.0; VOICE = "bf_emma"
 
 # ---------------- topic and questions ----------------
 TOPICS = {  # Saturday rotation (weekly); human body comes up most often
-    "human_body": ("HUMAN BODY QUIZ", "Can You Pass This Human Body Quiz? 🧠 30 Questions, Easy to Hard",
+    # Titles follow the big long-form quiz channels' winners (Quiz Blitz: "Can You Pass This Maths Quiz...? | Easy, Medium,
+    # Hard, Impossible" 7.7M, "Guess 120 Animals in 3 Seconds | Easy, Medium, Hard, Impossible" 27M): keyword first, tiers after "|".
+    "human_body": ("HUMAN BODY QUIZ", "Can You Pass This Human Body Quiz? 🧠 | Easy, Medium, Hard (30 Questions)",
                    ["#humanbody", "#anatomy", "#biologyquiz"], ["🧠", "❤️", "🦴", "👁️", "🫁"]),
-    "space": ("SPACE QUIZ", "Space Quiz 🚀 30 Questions: Only 1% Get Them All!", ["#space", "#astronomy", "#planets"], ["🚀"]),
-    "world_capitals": ("WORLD QUIZ", "Countries & Capitals Quiz 🌍 Can You Get All 30?", ["#capitals", "#geography", "#countries"], ["🌍"]),
+    "space": ("SPACE QUIZ", "Can You Pass This Space Quiz? 🚀 | Easy, Medium, Hard (30 Questions)", ["#space", "#astronomy", "#planets"], ["🚀"]),
+    "world_capitals": ("WORLD QUIZ", "Can You Pass This Countries & Capitals Quiz? 🌍 | Easy, Medium, Hard (30 Questions)", ["#capitals", "#geography", "#countries"], ["🌍"]),
     "mythology": ("MYTHOLOGY QUIZ", "Ramayana & Mahabharata Quiz 📜 30 Questions, Easy to Hard", ["#mythology", "#ramayana", "#mahabharata"], ["📜"]),
-    "cricket": ("CRICKET QUIZ", "Cricket Quiz 🏏 30 Questions Only True Fans Get", ["#cricket", "#cricketquiz", "#ipl"], ["🏏"]),
+    "cricket": ("CRICKET QUIZ", "Can You Pass This Cricket Quiz? 🏏 | Easy, Medium, Hard (30 Questions)", ["#cricket", "#cricketquiz", "#ipl"], ["🏏"]),
 }
 SAT_ROTATION = ["human_body", "space", "human_body", "world_capitals", "human_body", "space", "cricket"]   # no Ramayana & Mahabharata: global audience
-MIXED = ("GK QUIZ", "General Knowledge Quiz 🧠 30 Questions, Easy to Impossible", ["#generalknowledge", "#gkquiz", "#trivia"], ["🧠"])
+MIXED = ("GK QUIZ", "Can You Pass This General Knowledge Quiz? 🧠 | Easy, Medium, Hard (30 Questions)", ["#generalknowledge", "#gkquiz", "#trivia"], ["🧠"])
 CAT_ICON = {"human_body": "🫀", "space": "🪐", "world_capitals": "🌍", "mythology": "📜", "cricket": "🏏", "india_states": "🇮🇳",
             "world_wonders": "🗿", "rivers_mountains": "⛰️", "world_wars": "⚔️", "ancient_civ": "🏺", "riddles": "🧩",
             "olympics": "🥇", "tech_basics": "💻", "money": "💰"}
@@ -147,7 +149,7 @@ def pick_flags():
             qs.append(dict(cat="flags", q="Which country's flag is this?", o=opts, c=0, code=code, level=tier))
     used |= {f"flag:{x['code']}" for x in qs}
     if "preview" not in sys.argv: json.dump(sorted(used), open(up, "w"), ensure_ascii=False, indent=0)
-    return "flags", ("FLAG QUIZ", "Guess the Country by its Flag 🌍 50 Flags, Easy to Impossible",
+    return "flags", ("FLAG QUIZ", "Guess the Flag in 3 Seconds 🌍 | 50 Countries, Easy, Medium, Hard",
                      ["#flagquiz", "#guesstheflag", "#geography"], ["🌍"]), qs
 
 FLAGS_SUNDAY = DAY.weekday() == 6 and DAY >= datetime.date(2026, 12, 20)
