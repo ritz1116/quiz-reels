@@ -50,7 +50,7 @@ def short_topic(c):
     """'Ramayana: Real Facts Only' -> 'Ramayana', so titles don't read 'Ramayana: Real Facts Only Quiz: Most People...'"""
     return c.split(":")[0].strip() or c
 
-SLOTS = {"am": "07:55", "noon": "12:25", "eve": "17:25"}
+SLOTS = {"am": "07:55", "noon": "12:25", "eve": "17:25", "late": "20:25"}  # late: weekend YouTube Find it
 
 def queued_for(d):
     import glob
@@ -115,7 +115,7 @@ def build_puzzle(d, script, k, kind="", speed=False):
 
 FINDIT_YT_START = datetime.date(2026, 12, 15)
 
-def build_findit_yt(d):
+def build_findit_yt(d, slot="eve"):
     """weekday evening extra for YouTube only: a hard Find it (YouTube's best format in the 8-14 Dec review:
     ~1,100-1,300 views each and the most new subscribers). Its own level series (K from 200) so it never repeats the noon ones."""
     tag = f"findit-yt-{d}"; out = os.path.abspath(f"out/{tag}"); k = 200 + (d - FINDIT_YT_START).days
@@ -127,7 +127,7 @@ def build_findit_yt(d):
                     "--notes", f"findit.py #{k}, YouTube only"], check=True)
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
                      description=m["caption"] + "\n\n" + " ".join(m["hashtags"]) + "\n\nNew puzzles every day - subscribe to QuizNova!",
-                     ig_caption="", privacy="public", platforms="yt"), tag, "eve")
+                     ig_caption="", privacy="public", platforms="yt"), tag, slot)
 
 LONG_SKIP = {"2026-12-12"}  # that Saturday's long quiz was posted early, on 10 Dec
 
@@ -214,8 +214,9 @@ for d in (today, today + datetime.timedelta(days=1)):
         script, k, kind = puzzle_for(d); build_puzzle(d, script, k, kind); built.append(f"{d} {kind or 'find it'} puzzle")
     if d.weekday() in (5, 6) and str(d) not in LONG_SKIP and not release_exists(f"long-{d}") and not too_late(d, "eve"):
         build_long(d); built.append(f"{d} long quiz")
-    if d.weekday() < 5 and d >= FINDIT_YT_START and not release_exists(f"findit-yt-{d}") and not too_late(d, "eve"):
-        build_findit_yt(d); built.append(f"{d} YouTube Find it")
+    fslot = "eve" if d.weekday() < 5 else "late"   # weekends: 17:25 is the long video, so Find it goes at 20:25 (from 26 Dec)
+    if (d.weekday() < 5 or d >= datetime.date(2026, 12, 26)) and d >= FINDIT_YT_START and not release_exists(f"findit-yt-{d}") and not too_late(d, fslot):
+        build_findit_yt(d, fslot); built.append(f"{d} YouTube Find it")
     # evening: Find it speed round (the 'Can you stop this?' challenge was dropped on 9 Dec; build_challenge kept in case it comes back)
     # evening slot unused since 9 Dec (speed round judged too easy; the challenge was dropped too)
 print("built:", built or "nothing")
