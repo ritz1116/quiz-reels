@@ -236,7 +236,7 @@ def main():
                 ["#geography", "#capitals", "#countries", "#worldmap"] if "capital" in tl or "countr" in tl else
                 ["#cricket", "#indiancricket", "#ipl", "#teamindia"] if "cricket" in tl else
                 ["#christmas", "#christmasquiz", "#christmastrivia"] if "christmas" in tl else
-                ["#2026", "#yearinreview", "#trivia"] if tl.startswith("2026") else
+                ["#quiz2026", "#yearinreview", "#trivia"] if tl.startswith("2026") else
                 ["#winter", "#science", "#mythorfact"] if "winter" in tl else
                 ["#indianrailways", "#trains", "#trivia"] if "railway" in tl else
                 ["#ramayana", "#mythology", "#trivia"] if "ramayana" in tl else ["#generalknowledge", "#gk", "#trivia"])
