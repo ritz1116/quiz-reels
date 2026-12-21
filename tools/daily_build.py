@@ -39,10 +39,16 @@ def puzzle_for(d):
         order = ["english", "myth", "science", "illusion", "findit", "maths"]
         base = {"english": 1, "science": 1, "findit": 4, "maths": 2, "myth": 0, "illusion": 0}
         m = (d - ROTATION2_START).days; kind = order[m % 6]; k = base[kind] + m // 6
+        # Christmas Day gets the Christmas Find it (our best reel format); the illusions planned for it move to the 26th
+        if str(d) in ("2026-12-25", "2026-12-26"): kind = {"illusion": "findit", "findit": "illusion"}[kind]; k = base[kind] + m // 6
         return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)
     n = (d - ROTATION_START).days
     kind = ["maths", "english", "science", "findit"][n % 4]
     return ("findit.py", n // 4 + 3, "") if kind == "findit" else ("brain.py", n // 4, kind)
+
+def short_topic(c):
+    """'Ramayana: Real Facts Only' -> 'Ramayana', so titles don't read 'Ramayana: Real Facts Only Quiz: Most People...'"""
+    return c.split(":")[0].strip() or c
 
 SLOTS = {"am": "07:55", "noon": "12:25", "eve": "17:25"}
 
@@ -156,7 +162,7 @@ def build_quiz(d):
     if q["open_last"]:
         lq = q["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        q["caption"] = (f"{q['category']} quiz 🧠 Only 1 in 10 score 10/10 (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
+        q["caption"] = (f"{short_topic(q['category'])} quiz 🧠 Only 1 in 10 score 10/10 (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
     json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
@@ -164,9 +170,9 @@ def build_quiz(d):
     # this week's 40 s puzzles got ~1,200 views while the 90 s quiz mostly didn't get pushed. YouTube keeps all 10.
     ig = None
     if q["open_last"] and platforms(q["category"]) != "yt":
-        qi = dict(q, questions=q["questions"][5:]); lq = qi["questions"][-1]
+        qi = dict(q, category=short_topic(q["category"]), questions=q["questions"][5:]); lq = qi["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        qi["caption"] = (f"{q['category']} quiz 🧠 Only 1 in 10 score 5/5 (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
+        qi["caption"] = (f"{short_topic(q['category'])} quiz 🧠 Only 1 in 10 score 5/5 (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
                          f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
         os.makedirs(f"{out}/ig", exist_ok=True); json.dump(qi, open(f"{out}/ig/quiz.json", "w"), indent=1, ensure_ascii=False)
         subprocess.run([sys.executable, "make_video.py", f"{out}/ig/quiz.json", f"{out}/ig"], check=True, env=env)
@@ -185,8 +191,8 @@ def build_quiz(d):
                      # statement titles, not questions: vidIQ's 2026 study of 4M uploads found question-ending titles
                      # get ~18% fewer views; our best Shorts (Find it 'Only 1 in 50 Get All 3', 2.2k) are statements.
                      # Two wordings alternate by day so the daily review can compare them.
-                     title=(f"{q['category']} Quiz: Only 1 in 10 Score {n}/{n} #Shorts" if d.toordinal() % 2 == 0
-                            else f"{q['category']} Quiz: Most People Miss Number {n} #Shorts")[:100],
+                     title=(f"{short_topic(q['category'])} Quiz: Only 1 in 10 Score {n}/{n} #Shorts" if d.toordinal() % 2 == 0
+                            else f"{short_topic(q['category'])} Quiz: Most People Miss Number {n} #Shorts")[:100],
                      description=q["caption"] + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
                      ig_caption=capq["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                      privacy="public", platforms=platforms(q["category"])), tag)

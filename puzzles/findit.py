@@ -8,6 +8,7 @@ random.seed(1000 + K)
 EASY = [("😀", "😃"), ("🙂", "😊"), ("😐", "😑"), ("🍏", "🍐"), ("🐭", "🐹"), ("💙", "💜"), ("🔴", "🟠"), ("🟦", "🟪"),
         ("🍊", "🍑"), ("🐨", "🐼"), ("🌕", "🌝"), ("🐶", "🐕"), ("😗", "😙"), ("😺", "😸"), ("🐑", "🐏"), ("🍒", "🍓"),
         ("🌲", "🌳"), ("🚙", "🚗"), ("🐳", "🐋"), ("🐔", "🐓"), ("😴", "😪"), ("😥", "😓"), ("🌖", "🌗"), ("🕐", "🕑"), ("🕒", "🕓")]
+PREV = os.environ.get("PUZZLE_PREV", "")   # "Yesterday's answer: ..." (optional), shown on the end card
 SPEED = os.environ.get("PUZZLE_MODE") == "speed"   # evening variant: 5 emoji levels, 4 seconds each
 MED = [("869", "896"), ("181", "118"), ("525", "552"), ("606", "609"), ("717", "771"), ("383", "338"), ("959", "995"), ("242", "224")]
 HARD = [("O", "Q"), ("m", "rn"), ("E", "F"), ("P", "R"), ("C", "G"), ("V", "U"), ("8", "B"), ("6", "8")]
@@ -19,6 +20,14 @@ _PD = os.environ.get("PUZZLE_DATE", "")
 XMAS = bool(_PD) and "12-16" <= _PD[5:] <= "12-26"
 XMAS_EMOJI = [("🎄", "🌲"), ("🎅", "🤶"), ("⭐", "🌟"), ("🔔", "🔕"), ("⛄", "☃"), ("🎁", "📦"), ("🦌", "🐐"), ("🧤", "🧦")]
 if XMAS: e = XMAS_EMOJI[K % len(XMAS_EMOJI)]
+# New Year week (27 Dec-2 Jan): party look-alikes on level 1 and a 2026/2027 number grid on level 2.
+# The Christmas edition was the best reel of 14-20 Dec (1,763 views; the plain one before it got 328).
+NEWYEAR = bool(_PD) and (_PD[5:] >= "12-27" or _PD[5:] <= "01-02")
+NY_EMOJI = [("🎆", "🎇"), ("🕛", "🕐"), ("🎉", "🎊"), ("🌟", "⭐"), ("🥳", "🤩"), ("🥂", "🍻"), ("🎈", "🏮"), ("⏰", "🕰")]
+if NEWYEAR:
+    _y = int(_PD[:4]) + (_PD[5:7] == "12"); old, new = str(_y - 1), str(_y)
+    e = NY_EMOJI[K % len(NY_EMOJI)]
+    m = [(old, new), (new, old), (new, new[:2] + new[:1:-1]), (old, str(_y - 2)), (new, new[:2] + str(_y + 1)[2:])][K % 5]
 BG = make_bg(*[((34, 40, 92), (12, 14, 36)), ((88, 36, 120), (22, 10, 40)), ((14, 84, 96), (6, 28, 36)), ((120, 40, 40), (34, 10, 14)),
                ((20, 90, 60), (6, 30, 20)), ((60, 60, 70), (14, 14, 20))][K % 6])  # a different colour every video
 GX0, GX1, GY0, GY1 = 60, 1020, 430, 1600
@@ -26,12 +35,13 @@ ORANGE = (255, 150, 60)
 
 LEVELS = [  # kind, crowd, odd, cols, rows, size, search seconds, label
     ("emoji", e[0], e[1], 8, 11, 90, 5, "Find the " + e[1]),
-    ("text", m[0], m[1], 7, 14, 58, 6, "Find the " + m[1]),
+    ("text", m[0], m[1], 7, 14, 46 if len(m[0]) > 3 else 58, 6, "Find the " + m[1]),
     ("text", h[0], h[1], 12, 17, 52, 6, "Find the " + h[1]),
 ]
 if SPEED:
     rs = random.Random(5000 + K); picks = rs.sample(EASY, 5)
     if XMAS: picks = rs.sample(XMAS_EMOJI, 5)
+    if NEWYEAR: picks = rs.sample(NY_EMOJI, 5)
     LEVELS = [("emoji", c, o, 8, 11, 90, 4, "Find the " + o) for c, o in picks]
 T = []; t = 0.0
 for L in LEVELS:
@@ -116,6 +126,13 @@ def end_frame(u):
     text_c(d, 930, f"Comment your score /{len(LEVELS)}", F('Bold', 64), A(YEL, eout(seg(u, 0.5, 0.9))))
     text_c(d, 1040, "Tag a friend who'd miss level 3", F('Medium', 46), A(MUTE, eout(seg(u, 0.9, 1.3))))
     text_c(d, 1250, "↻ Watch again", F('Bold', 56), A(GREEN, eout(seg(u, 1.4, 1.8))))
+    if PREV:  # the puzzle before may have left its last item open and promised the answer here
+        f = F('ExtraBold', 46)
+        while f.getlength(PREV) > W - 260 and f.size > 30: f = F('ExtraBold', f.size - 2)
+        h = eout(seg(u, 0.3, 0.7)); tw = f.getlength(PREV)
+        ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+        od.rounded_rectangle((W / 2 - tw / 2 - 40, 1395, W / 2 + tw / 2 + 40, 1485), 45, fill=A(YEL, h))
+        text_c(od, 1440 - f.size * 0.62, PREV, f, A((24, 20, 40), h)); img.alpha_composite(ov)
     out = img.convert('RGB')
     x = seg(u, 3.6 - 0.35, 3.6)  # cross-fade into the first frame so the loop is seamless
     if x > 0: out = Image.blend(out, FIRST, ease(x))
@@ -132,6 +149,9 @@ if SPEED:
 if XMAS:
     META = dict(META, title=META["title"].replace("Find the Odd One Out:", "Christmas Find It:").replace("Find It Speed Round:", "Christmas Find It Speed Round:"),
                 caption="🎄 Christmas edition! " + META["caption"], hashtags=["#christmas"] + [x for x in META["hashtags"] if x != "#opticalillusion"])
+if NEWYEAR:
+    META = dict(META, title=META["title"].replace("Find the Odd One Out:", "New Year Find It:").replace("Find It Speed Round:", "New Year Find It Speed Round:"),
+                caption="🎆 New Year edition! " + META["caption"], hashtags=["#newyear"] + [x for x in META["hashtags"] if x != "#opticalillusion"])
 if __name__ == "__main__":
     if sys.argv[1:] == ["preview"]:
         for tt in ((0.5, 5.0, 13.0, 24.0, T[-1][1] + 0.6) if SPEED else (0.5, 7.0, 16.0, 26.0)):

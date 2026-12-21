@@ -234,7 +234,12 @@ def main():
                 ["#humanbody", "#anatomy", "#biology", "#science"] if any(k in tl for k in ("body", "anatomy", "gland", "chemistry")) else
                 ["#space", "#astronomy", "#planets", "#science"] if "space" in tl else
                 ["#geography", "#capitals", "#countries", "#worldmap"] if "capital" in tl or "countr" in tl else
-                ["#cricket", "#indiancricket", "#ipl", "#teamindia"] if "cricket" in tl else ["#generalknowledge", "#gk", "#trivia"])
+                ["#cricket", "#indiancricket", "#ipl", "#teamindia"] if "cricket" in tl else
+                ["#christmas", "#christmasquiz", "#christmastrivia"] if "christmas" in tl else
+                ["#2026", "#yearinreview", "#trivia"] if tl.startswith("2026") else
+                ["#winter", "#science", "#mythorfact"] if "winter" in tl else
+                ["#indianrailways", "#trains", "#trivia"] if "railway" in tl else
+                ["#ramayana", "#mythology", "#trivia"] if "ramayana" in tl else ["#generalknowledge", "#gk", "#trivia"])
         quiz = dict(category=utopic, title=f"Only 1 in 10 score {n}/{n}", questions=uq, caption=cap,
                     hashtags=["#quiz"] + tags + ["#quiznova"], meta=dict(date=str(today), model="user-provided"))
         json.dump(quiz, open(os.path.join(a.out, "quiz.json"), "w"), indent=1, ensure_ascii=False)
