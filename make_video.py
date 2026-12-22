@@ -248,7 +248,9 @@ class Worksheet:
             n = len(self.qs); a = max(0.0, min(1.0, t / 0.25, (2.8 - t) / 0.35))
             ov3 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); o3 = ImageDraw.Draw(ov3)
             o3.rounded_rectangle((60, 40, W - 60, 225), radius=36, fill=INK + (int(240 * a),))
-            o3.text((W // 2, 105), f"Only 1 in 10 score {n}/{n}", font=font(SANS, 66, 800), fill=PAPER + (int(255 * a),), anchor="mm")
+            hk = self.quiz.get("hook") or f"Only 1 in 10 score {n}/{n}"; hs = 66
+            while font(SANS, hs, 800).getlength(hk) > W - 170 and hs > 44: hs -= 2
+            o3.text((W // 2, 105), hk, font=font(SANS, hs, 800), fill=PAPER + (int(255 * a),), anchor="mm")
             sub = hook_sub(self.quiz, t); fs = 40
             while font(SANS, fs, 600).getlength(sub) > W - 180 and fs > 26: fs -= 2
             o3.text((W // 2, 180), sub, font=font(SANS, fs, 600), fill=PAPER + (int(220 * a),), anchor="mm")

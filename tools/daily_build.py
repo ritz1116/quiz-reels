@@ -159,10 +159,16 @@ def build_quiz(d):
     except Exception as ex: print("no previous quiz answer:", ex)
     # captions open with the topic keyword ("Human Body quiz"), not "Day 9 of 100": Instagram says caption keywords
     # drive search/topic matching, and reels should make sense to strangers (most reach is non-followers)
+    # on-screen hook A/B test, same days as the YouTube title test: odd days name the last (open) question
+    # ("Most people miss number 5"), the wording that lifted our puzzles (maths trap 21 Dec: 1,280 IG views, 3 comments);
+    # even days keep "Only 1 in 10 score 5/5". The IG quiz got pushed to non-followers on only 2 of 7 days (16-22 Dec).
+    miss = d.toordinal() % 2 == 1
+    hook = (lambda k: f"Most people miss number {k}") if miss else (lambda k: f"Only 1 in 10 score {k}/{k}")
+    q["hook"] = hook(n)
     if q["open_last"]:
         lq = q["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        q["caption"] = (f"{short_topic(q['category'])} quiz 🧠 Only 1 in 10 score 10/10 (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
+        q["caption"] = (f"{short_topic(q['category'])} quiz 🧠 {hook(10)} (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
     json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
@@ -170,9 +176,9 @@ def build_quiz(d):
     # this week's 40 s puzzles got ~1,200 views while the 90 s quiz mostly didn't get pushed. YouTube keeps all 10.
     ig = None
     if q["open_last"] and platforms(q["category"]) != "yt":
-        qi = dict(q, category=short_topic(q["category"]), questions=q["questions"][5:]); lq = qi["questions"][-1]
+        qi = dict(q, category=short_topic(q["category"]), questions=q["questions"][5:], hook=hook(5)); lq = qi["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        qi["caption"] = (f"{short_topic(q['category'])} quiz 🧠 Only 1 in 10 score 5/5 (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
+        qi["caption"] = (f"{short_topic(q['category'])} quiz 🧠 {hook(5)} (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
                          f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
         os.makedirs(f"{out}/ig", exist_ok=True); json.dump(qi, open(f"{out}/ig/quiz.json", "w"), indent=1, ensure_ascii=False)
         subprocess.run([sys.executable, "make_video.py", f"{out}/ig/quiz.json", f"{out}/ig"], check=True, env=env)

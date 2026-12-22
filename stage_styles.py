@@ -134,7 +134,9 @@ class Stage:
             a = max(0.0, min(1.0, t / 0.25, (2.8 - t) / 0.35))
             y = H - 330
             d.rounded_rectangle((80, y, W - 80, y + 170), 40, fill=S["chip"] + (int(245 * a),))
-            d.text((W / 2, y + 62), f"Only 1 in 10 score {n}/{n}", font=self.F(62, 800), fill=S["chiptext"] + (int(255 * a),), anchor="mm")
+            hk = self.quiz.get("hook") or f"Only 1 in 10 score {n}/{n}"; hf = self.F(62, 800)
+            while hf.getlength(hk) > W - 200 and hf.size > 42: hf = self.F(hf.size - 2, 800)
+            d.text((W / 2, y + 62), hk, font=hf, fill=S["chiptext"] + (int(255 * a),), anchor="mm")
             parts = [x for x in (self.quiz.get("day_line"), self.quiz.get("prev_line")) if x] or ["answer before the timer runs out"]
             sub = parts[0] if t < 1.4 or len(parts) == 1 else parts[1]; f = self.F(38, 600)
             while f.getlength(sub) > W - 200 and f.size > 26: f = self.F(f.size - 2, 600)
