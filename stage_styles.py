@@ -82,7 +82,10 @@ class Stage:
         if outro and t >= outro[0]["start"]:
             self.ranks(d, ov, t - outro[0]["start"]); return Image.alpha_composite(im, ov).convert("RGB")
         i = max([k for k, s in enumerate(self.qstarts) if t >= s - 0.3] or [0]); q = self.qs[i]; n = len(self.qs)
-        qs = self.qstarts[i]; u = ease((t - (qs - 0.3)) / 0.35)
+        # question 1 is fully on screen from frame 0 (no slide/fade-in), like the 12:25 puzzles: the opening frame is
+        # what scrollers judge in the first ~1.7 s and what Instagram shows as the cover; the puzzles (all options visible
+        # at once) reached 1,100-1,800 IG views on 4 of their last 4 runs vs the quiz's 2 of 7 (16-22 Dec)
+        qs = self.qstarts[i]; u = 1.0 if i == 0 else ease((t - (qs - 0.3)) / 0.35)
         dy = int((1 - u) * 80)
         # progress chip + bar
         d.rounded_rectangle((W / 2 - 150, 210, W / 2 + 150, 280), 35, fill=S["chip"] + (255,))
@@ -105,7 +108,7 @@ class Stage:
         revealed = ans is not None and t >= ans["start"]
         oy = top + ph + 70
         for k, o in enumerate(q["options"]):
-            a = ease((t - (qs + 0.15 * k)) / 0.3)
+            a = 1.0 if i == 0 else ease((t - (qs + 0.15 * k)) / 0.3)
             if a <= 0: continue
             y0 = oy + k * 200 + int((1 - a) * 60); box = (110, y0, W - 110, y0 + 160)
             correct = k == q["answer"]
@@ -131,7 +134,7 @@ class Stage:
             d.text((W / 2, y + 90), str(math.ceil((think["end"] - t))), font=self.F(80, 800), fill=S["text"] + (255,), anchor="mm")
         # hook over the first question (never a separate title screen)
         if t < 2.8:
-            a = max(0.0, min(1.0, t / 0.25, (2.8 - t) / 0.35))
+            a = max(0.0, min(1.0, (2.8 - t) / 0.35))   # on from frame 0 (cover + first glance), fades out
             y = H - 330
             d.rounded_rectangle((80, y, W - 80, y + 170), 40, fill=S["chip"] + (int(245 * a),))
             hk = self.quiz.get("hook") or f"Only 1 in 10 score {n}/{n}"; hf = self.F(62, 800)
