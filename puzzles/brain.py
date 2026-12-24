@@ -352,11 +352,11 @@ def make_frame():
             x = W / 2 + (k - (n - 1) / 2) * 56; col = GREEN if k < i else (YEL if k == i else (90, 96, 130))
             d.ellipse((x - 12, 203, x + 12, 227), fill=col)
         if c.get("rows"):
-            draw_fruit(img, d, c, a); text_c(d, 290, c["q"], F('ExtraBold', 70), A(CREAM, a)); oy = 1210; compact = True
+            draw_fruit(img, d, c, a); text_c(d, 290, c["q"], F('ExtraBold', 70), A(CREAM, a)); oy = 1150; compact = True
         elif c.get("draw"):
             c["draw"](img, d, a); f = F('ExtraBold', 70)
             while f.getlength(c["q"]) > W - 120: f = F('ExtraBold', f.size - 4)
-            text_c(d, 290, c["q"], f, A(CREAM, a)); oy = 1170; compact = True
+            text_c(d, 290, c["q"], f, A(CREAM, a)); oy = 1150; compact = True
         else:
             lines = c["q"].split("\n"); fs = 96 if len(lines) == 1 and len(c["q"]) < 22 else 64; y0 = 470
             if c.get("pic"): paste_emoji(img, c["pic"], W / 2, 420, int(190 * (0.6 + 0.4 * back(seg(u, 0, .4))))); y0 = 610
@@ -365,24 +365,32 @@ def make_frame():
                 while f.getlength(l) > W - 120: f = F('ExtraBold', f.size - 4)
                 text_c(d, y0 + j * (fs + 22), l, f, A(CREAM, a))
             oy = y0 + len(lines) * (fs + 22) + 90; compact = False
-        pills(d, oy, c["opts"], c.get("ans"), eout(seg(u, .3, .7)), rv, size=56 if compact else 60, step=118 if compact else 150, hh=100 if compact else 120)
-        if th0 <= t < r0: timer(d, t, th0, r0, W / 2, min(oy + len(c["opts"]) * (118 if compact else 150) + 120, 1600), R=62, a=1.0)
+        step, hh = (112, 100) if compact else (150, 120)
+        pills(d, oy, c["opts"], c.get("ans"), eout(seg(u, .3, .7)), rv, size=56 if compact else 60, step=step, hh=hh)
+        pend = oy + (len(c["opts"]) - 1) * step + hh   # bottom of the last option
+        ty = min(oy + len(c["opts"]) * step + 120, 1548)   # timer circle stays above y 1610
+        if th0 <= t < r0: timer(d, t, th0, r0, W / 2, ty, R=62, a=1.0)
         if rv > 0:
             f = F('SemiBold', 46)
             while f.getlength(c["why"]) > W - 100: f = F('SemiBold', f.size - 2)
-            text_c(d, min(oy + len(c["opts"]) * (118 if compact else 150) + 60, 1640), c["why"], f, A(YEL, rv))
+            text_c(d, min(oy + len(c["opts"]) * step + 60, 1640), c["why"], f, A(YEL, rv))
         if c.get("open") and t >= r0:
             p = eout(seg(t, r0, r0 + .35))
-            d.rounded_rectangle((90, 1700, W - 90, 1850), 40, fill=A((255, 196, 40), p))
-            text_c(d, 1722, "MYTH or FACT? Comment it!" if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 60), A((24, 20, 40), p))
-            text_c(d, 1792, "Answer in tomorrow's puzzle", F('Bold', 42), A((24, 20, 40), p))
-        if t < 3.0:  # hook for the full first 3 s (yesterday's answer is on the end card)
-            h = min(ease(seg(t, .1, .35)), ease(seg(3.0 - t, 0, .3)))
+            # banners sit inside the safe zone: Reels and Shorts cover the bottom ~300 px (y > 1610) with the caption and buttons
+            by = min(pend + 40, 1490)
+            d.rounded_rectangle((90, by, W - 90, by + 120), 40, fill=A((255, 196, 40), p))
+            text_c(d, by + 8, "MYTH or FACT? Comment it!" if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 56), A((24, 20, 40), p))
+            text_c(d, by + 72, "Answer in tomorrow's puzzle", F('Bold', 38), A((24, 20, 40), p))
+        # hook for the first 3 s (yesterday's answer is on the end card). Placed under the options/timer but above y 1610,
+        # where Instagram/Facebook Reels and YouTube Shorts draw the caption and buttons (it used to sit at 1720-1840, hidden)
+        hy = min(ty + 62 + 24, 1500); hend = 3.0 if hy >= ty + 62 or i else min(3.0, th0)
+        if i == 0 and t < hend:
+            h = min(ease(seg(t, .1, .35)), ease(seg(hend - t, 0, .3)))
             txt = CFG["hook"]
             f = F('ExtraBold', 56)
             while f.getlength(txt) > W - 260 and f.size > 30: f = F('ExtraBold', f.size - 2)
-            d.rounded_rectangle((110, 1720, W - 110, 1840), 34, fill=A(YEL, h))
-            text_c(d, 1780 - f.size * 0.62, txt, f, A((24, 20, 40), h))
+            d.rounded_rectangle((110, hy, W - 110, hy + 100), 34, fill=A(YEL, h))
+            text_c(d, hy + 50 - f.size * 0.62, txt, f, A((24, 20, 40), h))
         return img.convert('RGB')
     return frame, T, END, TOTAL
 
