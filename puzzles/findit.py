@@ -141,7 +141,7 @@ def end_frame(u):
 FIRST = frame(0.5)
 META = dict(title="Find the Odd One Out: Only 1 in 50 Get All 3 #Shorts",
             caption=f"Only 1 in 50 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
-            hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"])
+            hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"], target=h[1])
 if SPEED:
     META = dict(title="Find It Speed Round: 5 Levels, 4 Seconds Each #Shorts",
                 caption=f"Speed round ⚡ 5 levels, 4 seconds each. Level 5: find the {LEVELS[-1][2]} 👀\n\nComment your score out of 5 👇 and tag the friend who'd get 5/5!",

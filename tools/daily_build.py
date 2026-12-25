@@ -123,6 +123,12 @@ def build_findit_yt(d, slot="eve"):
                    env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND="", PUZZLE_PREV="",
                             KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="", PUZZLE_DATE=str(d)))
     m = json.load(open(f"{out}/meta.json"))
+    # its own title, naming the hard level's target ("Spot the Hidden B"): every weekday evening Find it used to share one
+    # title, and on noon-Find-it days (25 Dec) both Shorts had the same title. Titles show in search and on the channel
+    # page (~15-25% of Shorts views), and naming the item is the hook that lifted our puzzles (maths trap 21 Dec: 1,280 IG views).
+    if m.get("target"):
+        season = next((s + " " for s in ("Christmas", "New Year") if m["title"].startswith(s)), "")
+        m["title"] = f"Hard {season}Find It: Spot the Hidden {m['target']}, Only 1 in 50 Can #Shorts"
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
                     "--notes", f"findit.py #{k}, YouTube only"], check=True)
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
