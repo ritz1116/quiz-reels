@@ -45,7 +45,12 @@ SPECIAL.append(("Cricket Special", "ALL FIVE questions are about cricket. Exactl
 CURRENT_SET = {t[0] for t in SPECIAL}
 ONE_OFF = {"2026-11-29": "Cricket Special"}   # date -> SPECIAL topic name (overrides the normal rotation for that day)
 DISPLAY = {"Cricket Special": "Cricket"}
+# seasonal stable-fact topics (NOT current affairs, so the normal blind check, no news search): date -> topic.
+# 31 Dec: "New Year quiz" / New Year's Eve trivia searches peak 29 Dec-1 Jan, and a topical title gets picked up
+# by search and the seasonal feed; the Find it New Year edition (27 Dec-2 Jan) already rides the same wave.
+SEASONAL = {"2026-12-31": ("New Year", "New Year's Eve and New Year's Day traditions around the world: famous midnight celebrations (Times Square ball drop, Sydney Harbour fireworks, Hogmanay in Scotland, 12 grapes at midnight in Spain), which places see the new year first and last, the Gregorian calendar and January, New Year foods, songs and customs. Well-documented facts only, nothing about a specific year's events. "+E, True)}
 def pick_topic(d):
+    if str(d) in SEASONAL: return SEASONAL[str(d)]
     if str(d) in ONE_OFF: return next(t for t in SPECIAL if t[0] == ONE_OFF[str(d)])
     if d.weekday() == 6 and (d.toordinal() // 7) % 2 == 0: return SPECIAL[1]  # every second Sunday: current-affairs quiz (AI, Nvidia & cricket)
     return TOPICS[d.toordinal() % len(TOPICS)]
@@ -220,7 +225,7 @@ def main():
         topic, guidance, needs_source = a.trend, (a.guidance + " " + _C).strip(), True
         CURRENT_SET.add(topic)   # same strict web-search generation and per-question web verification as the news quizzes
     else:
-        topic, guidance, needs_source = (next(t for t in TOPICS + SPECIAL if t[0] == a.topic) if a.topic else pick_topic(today))
+        topic, guidance, needs_source = (next(t for t in TOPICS + SPECIAL + list(SEASONAL.values()) if t[0] == a.topic) if a.topic else pick_topic(today))
     current = topic in CURRENT_SET
     history = json.load(open(a.history)) if os.path.exists(a.history) else []
     mine = None if (a.topic or a.trend) else load_user_quiz(today)
