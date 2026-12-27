@@ -156,7 +156,9 @@ def build_quiz(d):
     subprocess.run([sys.executable, "generate_quiz.py", "--out", out], check=True, env=env)
     # follow + comment hooks: day counter, Q10 left open (answered at the start of tomorrow's quiz), A/B/C caption
     q = json.load(open(f"{out}/quiz.json")); n = len(q["questions"]); day_no = (d - SERIES_START).days + 1
-    q["open_last"] = n == 10
+    # 5-question auto-generated quizzes (no sheet rows for the day, as on 26-27 Dec) keep the open last question,
+    # the keyword caption and tomorrow's answer too; they lost all three when this only held for 10 questions
+    q["open_last"] = n in (5, 10)
     q["day_line"] = f"Day {day_no} of 100 daily quizzes"
     try:
         y = json.load(urllib.request.urlopen(f"https://github.com/{repo}/releases/download/quiz-{d - datetime.timedelta(days=1)}/quiz.json", timeout=30))
@@ -174,14 +176,14 @@ def build_quiz(d):
     if q["open_last"]:
         lq = q["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
-        q["caption"] = (f"{short_topic(q['category'])} quiz 🧠 {hook(10)} (day {day_no} of 100).\n\nQ10: {lq['text']}\n{opts}\n\n"
+        q["caption"] = (f"{short_topic(q['category'])} quiz 🧠 {hook(n)} (day {day_no} of 100).\n\nQ{n}: {lq['text']}\n{opts}\n\n"
                         f"Comment A, B or C 👇 The answer opens tomorrow's quiz, so follow and don't miss it!")
     json.dump(q, open(f"{out}/quiz.json", "w"), indent=1, ensure_ascii=False)
     subprocess.run([sys.executable, "make_video.py", f"{out}/quiz.json", out], check=True, env=env)
     # Instagram/Facebook cut: the 5 harder questions (6-10), about 45 s. Short reels hold viewers there;
     # this week's 40 s puzzles got ~1,200 views while the 90 s quiz mostly didn't get pushed. YouTube keeps all 10.
     ig = None
-    if q["open_last"] and platforms(q["category"]) != "yt":
+    if q["open_last"] and n == 10 and platforms(q["category"]) != "yt":   # a 5-question quiz already is the IG length
         qi = dict(q, category=short_topic(q["category"]), questions=q["questions"][5:], hook=hook(5)); lq = qi["questions"][-1]
         opts = "\n".join(f"{'ABC'[k]}) {o}" for k, o in enumerate(lq["options"]))
         qi["caption"] = (f"{short_topic(q['category'])} quiz 🧠 {hook(5)} (day {day_no} of 100).\n\nLast one: {lq['text']}\n{opts}\n\n"
