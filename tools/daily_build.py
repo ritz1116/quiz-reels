@@ -198,17 +198,27 @@ def build_quiz(d):
     subprocess.run(["gh", "release", "create", tag, f"{out}/quiz.mp4", f"{out}/quiz.json", f"{out}/verification.json",
                     *([f"{out}/quiz_ig.mp4"] if ig else []),
                     "--repo", repo, "--title", tag, "--notes-file", f"{out}/notes.md"], check=True)
-    tags = " ".join(q.get("hashtags") or [])
+    hl = list(q.get("hashtags") or [])
+    st = short_topic(q["category"])
+    # statement titles, not questions: vidIQ's 2026 study of 4M uploads found question-ending titles
+    # get ~18% fewer views; our best Shorts (Find it 'Only 1 in 50 Get All 3', 2.2k) are statements.
+    # Two wordings alternate by day so the daily review can compare them.
+    title = (f"{st} Quiz: Only 1 in 10 Score {n}/{n} #Shorts" if d.toordinal() % 2 == 0
+             else f"{st} Quiz: Most People Miss Number {n} #Shorts")
+    cap, capi = q["caption"], (ig or q)["caption"]
+    # 1 Jan: 'First <Topic> Quiz of 2027' (title, first caption line, #newyear). Meta said in Oct 2026 that ~45% of
+    # recommended Reels are under a day old, and New Year quiz searches peak 29 Dec-1 Jan; a dated 'first quiz of the
+    # year' is fresh, timely and searchable. Video unchanged; the A/B hook wording stays after the colon.
+    if (d.month, d.day) == (1, 1):
+        title = title.replace(f"{st} Quiz:", f"First {st} Quiz of {d.year}:", 1)
+        cap, capi = (c.replace(f"{st} quiz 🧠", f"First {st} quiz of {d.year} 🎆🧠", 1) for c in (cap, capi))
+        if "#newyear" not in hl: hl.insert(1 if hl[:1] == ["#quiz"] else 0, "#newyear")  # early, so Instagram's 5-tag cut keeps it
+    tags = " ".join(hl)
     extra = dict(ig_video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz_ig.mp4") if ig else {}
-    capq = ig or q
     schedule(d, dict(**extra, video_url=f"https://github.com/{repo}/releases/download/{tag}/quiz.mp4",
-                     # statement titles, not questions: vidIQ's 2026 study of 4M uploads found question-ending titles
-                     # get ~18% fewer views; our best Shorts (Find it 'Only 1 in 50 Get All 3', 2.2k) are statements.
-                     # Two wordings alternate by day so the daily review can compare them.
-                     title=(f"{short_topic(q['category'])} Quiz: Only 1 in 10 Score {n}/{n} #Shorts" if d.toordinal() % 2 == 0
-                            else f"{short_topic(q['category'])} Quiz: Most People Miss Number {n} #Shorts")[:100],
-                     description=q["caption"] + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
-                     ig_caption=capq["caption"] + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
+                     title=title[:100],
+                     description=cap + "\n\n" + tags + "\n\nNew quiz every day - subscribe to QuizNova!",
+                     ig_caption=capi + "\n\nFollow @itsquiznova for a new quiz every day!\n\n" + tags,
                      privacy="public", platforms=platforms(q["category"])), tag)
 
 # dates listed in data/rebuild.txt are rebuilt once (old release deleted), e.g. after a change to how videos look
