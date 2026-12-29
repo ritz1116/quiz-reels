@@ -43,10 +43,22 @@ if SPEED:
     if XMAS: picks = rs.sample(XMAS_EMOJI, 5)
     if NEWYEAR: picks = rs.sample(NY_EMOJI, 5)
     LEVELS = [("emoji", c, o, 8, 11, 90, 4, "Find the " + o) for c, o in picks]
+# Loop variant (Instagram/Facebook, from 30 Dec): ONE hard level, 5 seconds, the answer flashes for ~1 s and the video
+# cuts straight back to its first frame. ~8 s long, built to be replayed: research (Dec 2026) found sub-20 s reels that
+# people rewatch "to check their guess" get far more reach, and replays are what push a reel to non-followers.
+LOOP = os.environ.get("PUZZLE_MODE") == "loop"
+LOOP_PAIRS = [("😐", "😑"), ("🕒", "🕓"), ("🌖", "🌗"), ("😥", "😓"), ("😗", "😙"), ("🐑", "🐏"), ("🐳", "🐋"), ("🙂", "😊"),
+              ("😺", "😸"), ("🐶", "🐕"), ("🚙", "🚗"), ("🌲", "🌳"), ("🐔", "🐓"), ("😴", "😪"), ("🍊", "🍑"), ("💙", "💜")]
+if LOOP:
+    lp = LOOP_PAIRS[K % len(LOOP_PAIRS)]
+    if XMAS: lp = XMAS_EMOJI[K % len(XMAS_EMOJI)]
+    if NEWYEAR: lp = NY_EMOJI[K % len(NY_EMOJI)]
+    LEVELS = [("emoji", lp[0], lp[1], 9, 13, 78, 5, "Find the " + lp[1])]
 T = []; t = 0.0
 for L in LEVELS:
-    T.append((t, t + L[6], t + L[6] + 2.2)); t += L[6] + 2.2
-END0 = t; TOTAL = END0 + 3.6
+    rev = 1.3 if LOOP else 2.2
+    T.append((t, t + L[6], t + L[6] + rev)); t += L[6] + rev
+END0 = t; TOTAL = END0 + (0.35 if LOOP else 3.6)
 
 def build(L):
     kind, crowd, odd, cols, rows, size = L[:6]
@@ -74,7 +86,10 @@ def label(d, img, y, s, font, fill, x=W / 2):
 
 def frame(t):
     img = BG.copy()
-    if t >= END0: return end_frame(t - END0)
+    if t >= END0:
+        if LOOP:  # straight back into the first frame: the replay starts before people notice
+            return Image.blend(frame(END0 - 0.01).convert('RGB'), FIRST, ease(seg(t, END0, TOTAL)))
+        return end_frame(t - END0)
     i = max(k for k in range(len(LEVELS)) if t >= T[k][0]); s0, s1, s2 = T[i]; L = LEVELS[i]
     grid, (ox, oy, R) = GRIDS[i]
     lt = t - s0
@@ -92,7 +107,7 @@ def frame(t):
     img.alpha_composite(g)
     d = ImageDraw.Draw(img)
     # header: level + target
-    spaced(d, 120, f"LEVEL {i + 1} OF {len(LEVELS)}", F('Bold', 40), YEL, sp=8)
+    spaced(d, 120, "5-SECOND CHALLENGE" if LOOP else f"LEVEL {i + 1} OF {len(LEVELS)}", F('Bold', 40), YEL, sp=8)
     label(d, img, 185, L[7], F('ExtraBold', 92), CREAM)
     # timer bar
     rem = max(0.0, s1 - t); frac = rem / L[6]
@@ -113,7 +128,7 @@ def frame(t):
         a = min(ease(seg(t, 0.15, 0.4)), ease(seg(2.6 - t, 0, 0.3)))
         ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
         od.rounded_rectangle((110, 1730, 970, 1850), 30, fill=A((255, 201, 74), a))
-        text_c(od, 1752, f"Only 1 in 50 find all {len(LEVELS)}", F('ExtraBold', 60), A((20, 20, 40), a))
+        text_c(od, 1752, "Most people can't. Can you?" if LOOP else f"Only 1 in 50 find all {len(LEVELS)}", F('ExtraBold', 60 if not LOOP else 54), A((20, 20, 40), a))
         img.alpha_composite(ov)
     return fade(img, t, TOTAL, fin=0.01, fout=0.01)
 
@@ -152,9 +167,13 @@ if XMAS:
 if NEWYEAR:
     META = dict(META, title=META["title"].replace("Find the Odd One Out:", "New Year Find It:").replace("Find It Speed Round:", "New Year Find It Speed Round:"),
                 caption="🎆 New Year edition! " + META["caption"], hashtags=["#newyear"] + [x for x in META["hashtags"] if x != "#opticalillusion"])
+if LOOP:
+    META = dict(title=f"5-Second Challenge: Find the {LEVELS[0][2]} 👀 #Shorts",
+                caption=f"5 seconds. Find the {LEVELS[0][2]} 👀 Did you get it first time, or did you have to watch again?\n\nComment FOUND or MISSED 👇",
+                hashtags=["#findit", "#5secondchallenge", "#eyetest", "#brainteaser", "#quiznova"])
 if __name__ == "__main__":
     if sys.argv[1:] == ["preview"]:
-        for tt in ((0.5, 5.0, 13.0, 24.0, T[-1][1] + 0.6) if SPEED else (0.5, 7.0, 16.0, 26.0)):
+        for tt in ((0.5, 3.0, 5.4, 6.2, TOTAL - 0.1) if LOOP else (0.5, 5.0, 13.0, 24.0, T[-1][1] + 0.6) if SPEED else (0.5, 7.0, 16.0, 26.0)):
             frame(tt).convert('RGB').save(f'{D}/fi_{tt}.jpg', quality=85)
     else:
         ev = [('whoosh', s0) for s0, _, _ in T] + [('ding', s1) for _, s1, _ in T] + [('whoosh', END0)]

@@ -138,17 +138,21 @@ def build_findit_yt(d, slot="eve"):
                    env=dict(os.environ, PUZZLE_OUT=out, PUZZLE_K=str(k), PUZZLE_KIND="", PUZZLE_PREV="",
                             KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="", PUZZLE_DATE=str(d)))
     m = json.load(open(f"{out}/meta.json"))
-    # its own title, naming the hard level's target ("Spot the Hidden B"): every weekday evening Find it used to share one
-    # title, and on noon-Find-it days (25 Dec) both Shorts had the same title. Titles show in search and on the channel
-    # page (~15-25% of Shorts views), and naming the item is the hook that lifted our puzzles (maths trap 21 Dec: 1,280 IG views).
-    if m.get("target"):
-        season = next((s + " " for s in ("Christmas", "New Year") if m["title"].startswith(s)), "")
-        m["title"] = f"Hard {season}Find It: Spot the Hidden {m['target']}, Only 1 in 50 Can #Shorts"
-    subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
-                    "--notes", f"findit.py #{k}, YouTube only"], check=True)
+    # Title: back to the plain "Find the Odd One Out / Christmas Find It: Only 1 in 50 Get All 3" wording. Those got
+    # ~1,000-1,200 YouTube views each; the "Hard ... Spot the Hidden X" titles (from 22 Dec) got 850, 532, 79, 2 and 1.
+    # Instagram/Facebook get a different video: the 5-second loop (one hard level, ~7 s, built to be replayed).
+    loop = os.path.abspath(f"out/{tag}-loop")
+    subprocess.run([sys.executable, "findit.py"], check=True, cwd="puzzles",
+                   env=dict(os.environ, PUZZLE_OUT=loop, PUZZLE_K=str(k), PUZZLE_KIND="", PUZZLE_PREV="",
+                            KOKORO_DIR=os.path.abspath(".kokoro"), PUZZLE_MODE="loop", PUZZLE_DATE=str(d)))
+    lm = json.load(open(f"{loop}/meta.json")); os.replace(f"{loop}/puzzle.mp4", f"{out}/loop.mp4")
+    subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/loop.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
+                    "--notes", f"findit.py #{k}: 3-level Find it for YouTube, 5-second loop for Instagram/Facebook"], check=True)
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
+                     ig_video_url=f"https://github.com/{repo}/releases/download/{tag}/loop.mp4",
                      description=missed_answer(d, "yt") + m["caption"] + "\n\n" + " ".join(m["hashtags"]) + "\n\nNew puzzles every day - subscribe to QuizNova!",
-                     ig_caption="", privacy="public", platforms="yt"), tag, slot)
+                     ig_caption=lm["caption"] + "\n\nFollow @itsquiznova for a new challenge every day!\n\n" + " ".join(lm["hashtags"]),
+                     privacy="public", platforms="both"), tag, slot)
 
 LONG_SKIP = {"2026-12-12"}  # that Saturday's long quiz was posted early, on 10 Dec
 
