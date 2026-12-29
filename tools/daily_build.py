@@ -94,6 +94,21 @@ def build_challenge(d):
                      description=cap + "\n\n" + tags + "\n\nNew challenge every day - subscribe to QuizNova!",
                      ig_caption=cap + "\n\nFollow @itsquiznova for a new challenge every day!\n\n" + tags, privacy="public", platforms="both"), tag, "eve")
 
+def missed_answer(d, platform):
+    """The quiz promises 'the answer opens tomorrow's quiz', but a Movies/Music/Cricket quiz is Instagram-only and a
+    General knowledge one YouTube-only. When today's quiz skips `platform` ('yt' or 'ig') and yesterday's quiz was
+    posted there, return a line with yesterday's answer for another post on that platform; else ''.
+    (29 Dec: the YouTube Wimbledon quiz promised its answer next day, but 30 Dec's quiz is Instagram-only.)"""
+    try:
+        today_pf = json.load(open(f"data/schedule/{d}-am.json")).get("platforms", "both")
+        if today_pf in ("both", platform): return ""
+        y = json.load(urllib.request.urlopen(f"https://github.com/{repo}/releases/download/quiz-{d - datetime.timedelta(days=1)}/quiz.json", timeout=30))
+        if not y.get("open_last") or platforms(y["category"]) not in ("both", platform): return ""
+        lq = y["questions"][-1]
+        return f"📌 Yesterday's quiz answer: {lq['text']} {'ABC'[lq['answer']]}) {lq['options'][lq['answer']]}\n\n"
+    except Exception as ex:
+        print("no missed-answer line:", ex); return ""
+
 def build_puzzle(d, script, k, kind="", speed=False):
     tag = f"{'speed' if speed else 'puzzle'}-{d}"; out = os.path.abspath(f"out/{tag}")
     prev = ""
@@ -110,7 +125,7 @@ def build_puzzle(d, script, k, kind="", speed=False):
     tags = " ".join(m["hashtags"])
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
                      description=m["caption"] + "\n\n" + tags + "\n\nNew brain teaser every day - subscribe to QuizNova!",
-                     ig_caption=m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
+                     ig_caption=(missed_answer(d, "ig") if not speed else "") + m["caption"] + "\n\nFollow @itsquiznova for daily brain teasers!\n\n" + tags,
                      privacy="public", platforms="both"), tag, "eve" if speed else "noon")
 
 FINDIT_YT_START = datetime.date(2026, 12, 15)
@@ -132,7 +147,7 @@ def build_findit_yt(d, slot="eve"):
     subprocess.run(["gh", "release", "create", tag, f"{out}/puzzle.mp4", f"{out}/meta.json", "--repo", repo, "--title", tag,
                     "--notes", f"findit.py #{k}, YouTube only"], check=True)
     schedule(d, dict(video_url=f"https://github.com/{repo}/releases/download/{tag}/puzzle.mp4", title=m["title"][:100],
-                     description=m["caption"] + "\n\n" + " ".join(m["hashtags"]) + "\n\nNew puzzles every day - subscribe to QuizNova!",
+                     description=missed_answer(d, "yt") + m["caption"] + "\n\n" + " ".join(m["hashtags"]) + "\n\nNew puzzles every day - subscribe to QuizNova!",
                      ig_caption="", privacy="public", platforms="yt"), tag, slot)
 
 LONG_SKIP = {"2026-12-12"}  # that Saturday's long quiz was posted early, on 10 Dec
