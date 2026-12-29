@@ -39,6 +39,9 @@ def puzzle_for(d):
         order = ["english", "myth", "science", "illusion", "findit", "maths"]
         base = {"english": 1, "science": 1, "findit": 4, "maths": 2, "myth": 0, "illusion": 0}
         m = (d - ROTATION2_START).days; kind = order[m % 6]; k = base[kind] + m // 6
+        # from 1 Jan 2027 the English traps slot becomes "Guess the word by emoji" (English traps fell to 33-198 views
+        # on YouTube in late Dec; emoji guessing is one of the biggest quiz formats in Shorts). Emoji questions: data/emoji_bank.json
+        if kind == "english" and d >= datetime.date(2027, 1, 1): kind = "emoji"; k = m // 6 - 3
         # Christmas Day gets the Christmas Find it (our best reel format); the illusions planned for it move to the 26th
         if str(d) in ("2026-12-25", "2026-12-26"): kind = {"illusion": "findit", "findit": "illusion"}[kind]; k = base[kind] + m // 6
         return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)

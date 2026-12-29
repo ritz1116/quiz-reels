@@ -193,6 +193,22 @@ def myth_cards():
         cards.append(c)
     return cards
 
+# ---- emoji guess (from 1 Jan 2027, in place of English traps): "Guess the word by emoji" is one of the biggest quiz
+# formats in Shorts (a Quiz Dino emoji video passed 10M views). Questions live in data/emoji_bank.json, so the weekly
+# trend research can add new ones without touching code.
+def emoji_cards():
+    bank = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "emoji_bank.json")))
+    n = len(bank); r = random.Random(K); cards = []
+    for j in range(4):
+        x = bank[(K * 4 + j) % n]; opts = [x["a"]] + x["w"][:2]; r.shuffle(opts); ans = opts.index(x["a"])
+        c = dict(q="Guess the word", emojis=x["e"], opts=opts, ans=ans)
+        if j == 3:
+            c.update(open=True, answer=f"{'ABC'[ans]}) {x['a']}", say="Last one. Guess the word. Comment A, B or C. The answer is in tomorrow's puzzle!")
+        else:
+            c.update(say="Guess the word!", why=x["why"], say_ans=f"{x['a']}! {x['why']}.")
+        cards.append(c)
+    return cards
+
 # ---- optical illusions: each is drawn so that the truth is sometimes "the same" and sometimes really different ----
 def _rng(j): return random.Random(K * 10 + j + 7)
 
@@ -274,6 +290,7 @@ def illusion_cards():
 CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Most people get number 4 wrong", voice="am_puck", cards=maths_cards),
        "english": dict(tag="ENGLISH", bg=((90, 30, 70), (30, 8, 26)), hook="90% get number 3 wrong", voice="bf_emma", cards=lambda: bank_cards(ENGLISH)),
        "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="90% get number 4 wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
+       "emoji": dict(tag="GUESS THE WORD", bg=((30, 70, 140), (8, 18, 48)), hook="Only 1 in 20 get all 4", voice="bf_emma", cards=emoji_cards),
        "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Number 4 fools almost everyone", voice="bf_emma", cards=myth_cards),
        "illusion": dict(tag="ILLUSION", bg=((20, 30, 40), (6, 8, 12)), hook="Your eyes WILL lie to you", voice="am_puck", cards=illusion_cards)}[KIND]
 CARDS = CFG["cards"]()
@@ -320,7 +337,7 @@ def draw_fruit(img, d, c, a):
             else: d.text((cx, y), s, font=F('ExtraBold', 78), fill=A(YEL if s == "?" else CREAM, a), anchor="mm")
             x += w
 
-THINK = 2.0
+THINK = 3.0 if KIND == "emoji" else 2.0
 def timeline():
     t = 0.2; T = []
     for i, c in enumerate(CARDS):
@@ -347,7 +364,7 @@ def make_frame():
             return img.convert('RGB')
         i = max([k for k in range(n) if t >= T[k][0]] or [0]); q0, th0, r0, e0 = T[i]; c = CARDS[i]; u = max(0.0, t - q0)
         a = eout(seg(u, 0, .35)); rv = eout(seg(t, r0, r0 + .3)) if (t >= r0 and not c.get("open")) else 0.0
-        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
+        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion", "emoji") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
         for k in range(n):
             x = W / 2 + (k - (n - 1) / 2) * 56; col = GREEN if k < i else (YEL if k == i else (90, 96, 130))
             d.ellipse((x - 12, 203, x + 12, 227), fill=col)
@@ -360,6 +377,13 @@ def make_frame():
         else:
             lines = c["q"].split("\n"); fs = 96 if len(lines) == 1 and len(c["q"]) < 22 else 64; y0 = 470
             if c.get("pic"): paste_emoji(img, c["pic"], W / 2, 420, int(190 * (0.6 + 0.4 * back(seg(u, 0, .4))))); y0 = 610
+            if c.get("emojis"):  # the emoji clue, big, popping in one by one, with "+" between them
+                es = c["emojis"]; sz = 210 if len(es) <= 2 else 170; gap = sz + 90; x0 = W / 2 - gap * (len(es) - 1) / 2
+                for k_, em in enumerate(es):
+                    sc = back(seg(u, 0.15 * k_, 0.15 * k_ + 0.35))
+                    if sc > 0: paste_emoji(img, em, x0 + k_ * gap, 470, int(sz * (0.5 + 0.5 * sc)))
+                    if k_: text_c(d, 470 - 40, "+", F('ExtraBold', 80), A(YEL, a)) if False else d.text((x0 + (k_ - .5) * gap, 470), "+", font=F('ExtraBold', 80), fill=A(YEL, a), anchor="mm")
+                y0 = 700
             for j, l in enumerate(lines):
                 f = F('ExtraBold', fs)
                 while f.getlength(l) > W - 120: f = F('ExtraBold', f.size - 4)
@@ -409,11 +433,13 @@ if __name__ == "__main__":
         last = CARDS[-1]
         title = {"maths": "Maths Traps: Most People Get Number 4 Wrong #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
                  "science": "Science Traps: 90% Get Number 4 Wrong #Shorts", "myth": "Myth or Fact: Number 4 Fools Almost Everyone #Shorts",
-                 "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts"}[KIND]
-        caption = {"myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
+                 "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts",
+                 "emoji": "Guess the Word by Emoji 🤔 Only 1 in 20 Get All 4 #Shorts"}[KIND]
+        caption = {"emoji": "Guess the word from the emojis 🤔 3 seconds each. The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!",
+                   "myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
                    "illusion": "4 optical illusions, 2 seconds each 👀 Trust your eyes? The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
                    }.get(KIND, f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!")
-        tags = {"myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
+        tags = {"emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
                 }.get(KIND, ["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion"])
         json.dump(dict(title=title, caption=caption, hashtags=tags + ["#quiz", "#quiznova"],
                        open_answer=last["answer"]), open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1)
