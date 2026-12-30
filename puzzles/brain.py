@@ -209,6 +209,42 @@ def emoji_cards():
         cards.append(c)
     return cards
 
+# ---- Higher or Lower (from 1 Jan 2027): two things side by side, "which is taller / older / faster?", with surprising
+# real numbers revealed. Comparison games are a top quiz format, and a surprise answer is what people share and comment on.
+# Facts live in data/hl_bank.json so the weekly research can add more.
+def hl_draw(c):
+    def draw(img, d, a):
+        rv = c.get("_rv", 0)
+        for side, item in enumerate((c["duo_a"], c["duo_b"])):
+            cx = 290 + side * 500; win = rv > 0 and side == c["ans"]
+            col = (60, 210, 110) if win else (255, 255, 255)
+            d.rounded_rectangle((cx - 220, 420, cx + 220, 1060), 40, fill=A((70, 30, 28), a), outline=A(col if win else (150, 110, 100), a), width=10 if win else 4)
+            paste_emoji(img, item[0], cx, 600, 230)
+            f = F('ExtraBold', 50)
+            while f.getlength(item[1]) > 410 and f.size > 30: f = F('ExtraBold', f.size - 2)
+            text_c(d, 800, item[1], f, A(CREAM, a), x=cx)
+            if rv > 0:
+                f2 = F('ExtraBold', 46)
+                while f2.getlength(item[2]) > 410 and f2.size > 28: f2 = F('ExtraBold', f2.size - 2)
+                text_c(d, 910, item[2], f2, A((60, 210, 110) if win else YEL, rv), x=cx)
+        d.ellipse((540 - 62, 680 - 62, 540 + 62, 680 + 62), fill=A((240, 70, 80), a)); text_c(d, 652, "VS", F('ExtraBold', 50), A((255, 255, 255), a), x=540)
+    return draw
+
+def hl_cards():
+    bank = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "hl_bank.json")))
+    n = len(bank); cards = []
+    for j in range(4):
+        x = bank[(K * 4 + j) % n]
+        c = dict(q=x["q"], duo_a=x["a"], duo_b=x["b"], opts=[x["a"][1], x["b"][1]], ans=x["ans"])
+        c["draw"] = hl_draw(c)
+        if j == 3:
+            c.update(open=True, answer=f"{'AB'[x['ans']]}) {[x['a'][1], x['b'][1]][x['ans']]}",
+                     say=f"Last one. {x['q']} {x['a'][1]}, or {x['b'][1]}? Comment A or B. The answer is in tomorrow's puzzle!")
+        else:
+            c.update(say=f"{x['q']} {x['a'][1]}, or {x['b'][1]}?", why=x["why"], say_ans=f"{[x['a'][1], x['b'][1]][x['ans']]}! {x['why']}.")
+        cards.append(c)
+    return cards
+
 # ---- optical illusions: each is drawn so that the truth is sometimes "the same" and sometimes really different ----
 def _rng(j): return random.Random(K * 10 + j + 7)
 
@@ -290,6 +326,7 @@ def illusion_cards():
 CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Most people get number 4 wrong", voice="am_puck", cards=maths_cards),
        "english": dict(tag="ENGLISH", bg=((90, 30, 70), (30, 8, 26)), hook="90% get number 3 wrong", voice="bf_emma", cards=lambda: bank_cards(ENGLISH)),
        "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="90% get number 4 wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
+       "hl": dict(tag="HIGHER OR LOWER", bg=((110, 40, 30), (30, 10, 8)), hook="Number 3 shocks everyone", voice="am_puck", cards=hl_cards),
        "emoji": dict(tag="GUESS THE WORD", bg=((30, 70, 140), (8, 18, 48)), hook="Only 1 in 20 get all 4", voice="bf_emma", cards=emoji_cards),
        "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Number 4 fools almost everyone", voice="bf_emma", cards=myth_cards),
        "illusion": dict(tag="ILLUSION", bg=((20, 30, 40), (6, 8, 12)), hook="Your eyes WILL lie to you", voice="am_puck", cards=illusion_cards)}[KIND]
@@ -364,14 +401,14 @@ def make_frame():
             return img.convert('RGB')
         i = max([k for k in range(n) if t >= T[k][0]] or [0]); q0, th0, r0, e0 = T[i]; c = CARDS[i]; u = max(0.0, t - q0)
         a = eout(seg(u, 0, .35)); rv = eout(seg(t, r0, r0 + .3)) if (t >= r0 and not c.get("open")) else 0.0
-        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion", "emoji") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
+        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion", "emoji", "hl") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
         for k in range(n):
             x = W / 2 + (k - (n - 1) / 2) * 56; col = GREEN if k < i else (YEL if k == i else (90, 96, 130))
             d.ellipse((x - 12, 203, x + 12, 227), fill=col)
         if c.get("rows"):
             draw_fruit(img, d, c, a); text_c(d, 290, c["q"], F('ExtraBold', 70), A(CREAM, a)); oy = 1150; compact = True
         elif c.get("draw"):
-            c["draw"](img, d, a); f = F('ExtraBold', 70)
+            c["_rv"] = rv; c["draw"](img, d, a); f = F('ExtraBold', 70)
             while f.getlength(c["q"]) > W - 120: f = F('ExtraBold', f.size - 4)
             text_c(d, 290, c["q"], f, A(CREAM, a)); oy = 1150; compact = True
         else:
@@ -403,7 +440,7 @@ def make_frame():
             # banners sit inside the safe zone: Reels and Shorts cover the bottom ~300 px (y > 1610) with the caption and buttons
             by = min(pend + 40, 1490)
             d.rounded_rectangle((90, by, W - 90, by + 120), 40, fill=A((255, 196, 40), p))
-            text_c(d, by + 8, "MYTH or FACT? Comment it!" if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 56), A((24, 20, 40), p))
+            text_c(d, by + 8, ("A or B? Comment it!" if KIND == "hl" else "MYTH or FACT? Comment it!") if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 56), A((24, 20, 40), p))
             text_c(d, by + 72, "Answer in tomorrow's puzzle", F('Bold', 38), A((24, 20, 40), p))
         # hook for the first 3 s (yesterday's answer is on the end card). Placed under the options/timer but above y 1610,
         # where Instagram/Facebook Reels and YouTube Shorts draw the caption and buttons (it used to sit at 1720-1840, hidden)
@@ -434,12 +471,14 @@ if __name__ == "__main__":
         title = {"maths": "Maths Traps: Most People Get Number 4 Wrong #Shorts", "english": "English Traps: 90% Get Number 3 Wrong #Shorts",
                  "science": "Science Traps: 90% Get Number 4 Wrong #Shorts", "myth": "Myth or Fact: Number 4 Fools Almost Everyone #Shorts",
                  "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts",
-                 "emoji": "Guess the Word by Emoji 🤔 Only 1 in 20 Get All 4 #Shorts"}[KIND]
-        caption = {"emoji": "Guess the word from the emojis 🤔 3 seconds each. The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!",
+                 "emoji": "Guess the Word by Emoji 🤔 Only 1 in 20 Get All 4 #Shorts",
+                 "hl": "Higher or Lower? Number 3 Shocks Everyone 🤯 #Shorts"}[KIND]
+        caption = {"hl": "Which is bigger, older, faster? 4 comparisons that sound easy 🤯 The last one is on you: comment A or B 👇 The answer opens tomorrow's puzzle, so follow!",
+                   "emoji": "Guess the word from the emojis 🤔 3 seconds each. The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!",
                    "myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
                    "illusion": "4 optical illusions, 2 seconds each 👀 Trust your eyes? The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
                    }.get(KIND, f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!")
-        tags = {"emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
+        tags = {"hl": ["#higherorlower", "#didyouknow", "#facts", "#mindblown"], "emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
                 }.get(KIND, ["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion"])
         json.dump(dict(title=title, caption=caption, hashtags=tags + ["#quiz", "#quiznova"],
                        open_answer=last["answer"]), open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1)

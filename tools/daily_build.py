@@ -33,6 +33,13 @@ def puzzle_for(d):
     """12:25 rotation from 11 Dec: maths -> English -> science -> hard Find it, fresh content each time (K = series number).
     Before that, Find it every day (Find it #0-#2 were posted 6, 9 and 10 Dec)."""
     if d < ROTATION_START: return "findit.py", (d - PUZZLE_START).days + 2, ""
+    if d >= datetime.date(2027, 1, 1):
+        # 7-day rotation from 1 Jan 2027: two new games (Guess the Word by Emoji, Higher or Lower) join the proven ones;
+        # English traps leave (33-198 views in late Dec). K continues each series where the 6-day rotation left it.
+        order = ["emoji", "myth", "science", "hl", "illusion", "findit", "maths"]
+        base = {"emoji": 0, "myth": 3, "science": 4, "hl": 0, "illusion": 3, "findit": 7, "maths": 4}
+        m = (d - datetime.date(2027, 1, 1)).days; kind = order[m % 7]; k = base[kind] + m // 7
+        return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)
     if d >= ROTATION2_START:
         # from 16 Dec: 6-day rotation. Myth or Fact (best reel of 8-14 Dec) and optical illusions join the traps and Find it.
         # K carries on each series where the 4-day rotation left it, so nothing repeats.

@@ -1,0 +1,302 @@
+[
+ {
+  "q": "Which is wider?",
+  "a": [
+   "🇦🇺",
+   "Australia",
+   "about 4,000 km"
+  ],
+  "b": [
+   "🌕",
+   "The Moon",
+   "3,474 km"
+  ],
+  "ans": 0,
+  "why": "Australia is wider than the Moon!"
+ },
+ {
+  "q": "Which is older?",
+  "a": [
+   "🎓",
+   "Oxford University",
+   "teaching by 1096"
+  ],
+  "b": [
+   "🏛️",
+   "The Aztec Empire",
+   "founded 1428"
+  ],
+  "ans": 0,
+  "why": "Oxford was teaching 300 years before the Aztec Empire began"
+ },
+ {
+  "q": "Which is faster?",
+  "a": [
+   "🏃",
+   "Usain Bolt",
+   "about 45 km/h"
+  ],
+  "b": [
+   "🐈",
+   "A house cat",
+   "about 48 km/h"
+  ],
+  "ans": 1,
+  "why": "A sprinting house cat beats the fastest man"
+ },
+ {
+  "q": "Which is longer?",
+  "a": [
+   "🧱",
+   "The Great Wall",
+   "about 21,000 km"
+  ],
+  "b": [
+   "🌍",
+   "Earth's diameter",
+   "about 12,700 km"
+  ],
+  "ans": 0,
+  "why": "All its sections add up to about 21,000 km, more than Earth is wide"
+ },
+ {
+  "q": "Which is hotter?",
+  "a": [
+   "⚡",
+   "A lightning bolt",
+   "about 30,000 °C"
+  ],
+  "b": [
+   "☀️",
+   "The Sun's surface",
+   "about 5,500 °C"
+  ],
+  "ans": 0,
+  "why": "Lightning is about five times hotter than the Sun's surface"
+ },
+ {
+  "q": "Which came first?",
+  "a": [
+   "📠",
+   "The fax machine",
+   "1843"
+  ],
+  "b": [
+   "☎️",
+   "The telephone",
+   "1876"
+  ],
+  "ans": 0,
+  "why": "The first fax patent is 33 years older than the telephone"
+ },
+ {
+  "q": "Which is higher?",
+  "a": [
+   "🏔️",
+   "Mount Everest",
+   "8,849 m"
+  ],
+  "b": [
+   "✈️",
+   "A cruising airliner",
+   "about 11,000 m"
+  ],
+  "ans": 1,
+  "why": "Planes usually cruise above Everest's peak"
+ },
+ {
+  "q": "Which is bigger?",
+  "a": [
+   "🏔️",
+   "Everest's height",
+   "8,849 m"
+  ],
+  "b": [
+   "🌊",
+   "Mariana Trench's depth",
+   "about 10,900 m"
+  ],
+  "ans": 1,
+  "why": "Everest would sink in the trench with 2 km to spare"
+ },
+ {
+  "q": "Which is there more of?",
+  "a": [
+   "🌳",
+   "Trees on Earth",
+   "about 3 trillion"
+  ],
+  "b": [
+   "⭐",
+   "Stars in our galaxy",
+   "100-400 billion"
+  ],
+  "ans": 0,
+  "why": "Earth has several times more trees than our galaxy has stars"
+ },
+ {
+  "q": "Which is heavier?",
+  "a": [
+   "🪐",
+   "Jupiter",
+   "1 Jupiter"
+  ],
+  "b": [
+   "🌍",
+   "All other planets",
+   "under half of Jupiter"
+  ],
+  "ans": 0,
+  "why": "Jupiter is more than twice as heavy as all the others combined"
+ },
+ {
+  "q": "Which has more bones?",
+  "a": [
+   "👶",
+   "A newborn baby",
+   "about 300"
+  ],
+  "b": [
+   "🧍",
+   "An adult",
+   "206"
+  ],
+  "ans": 0,
+  "why": "Babies' bones fuse together as they grow"
+ },
+ {
+  "q": "Which has more bones?",
+  "a": [
+   "🤲",
+   "Both hands + both feet",
+   "106"
+  ],
+  "b": [
+   "🧍",
+   "The rest of the body",
+   "100"
+  ],
+  "ans": 0,
+  "why": "More than half your bones are in your hands and feet"
+ },
+ {
+  "q": "Which has more water?",
+  "a": [
+   "🧍",
+   "The human body",
+   "about 60%"
+  ],
+  "b": [
+   "🍌",
+   "A banana",
+   "about 75%"
+  ],
+  "ans": 1,
+  "why": "A banana is about three-quarters water"
+ },
+ {
+  "q": "Which has more countries?",
+  "a": [
+   "🌍",
+   "Africa",
+   "54"
+  ],
+  "b": [
+   "🌏",
+   "Asia",
+   "about 48"
+  ],
+  "ans": 0,
+  "why": "Africa has the most countries of any continent"
+ },
+ {
+  "q": "Which is older?",
+  "a": [
+   "🎓",
+   "Harvard University",
+   "1636"
+  ],
+  "b": [
+   "📐",
+   "Calculus",
+   "1660s-1680s"
+  ],
+  "ans": 0,
+  "why": "Harvard is a few decades older than calculus"
+ },
+ {
+  "q": "Who lived closer in time to Cleopatra?",
+  "a": [
+   "🔺",
+   "Pyramid builders",
+   "about 2,500 years earlier"
+  ],
+  "b": [
+   "🚀",
+   "The Moon landing",
+   "about 2,000 years later"
+  ],
+  "ans": 1,
+  "why": "Cleopatra is closer to the Moon landing than to the pyramid builders"
+ },
+ {
+  "q": "Which is hotter?",
+  "a": [
+   "🌑",
+   "Mercury",
+   "up to 430 °C"
+  ],
+  "b": [
+   "☁️",
+   "Venus",
+   "about 465 °C"
+  ],
+  "ans": 1,
+  "why": "Venus's thick clouds trap heat, so it beats Mercury"
+ },
+ {
+  "q": "Which is older?",
+  "a": [
+   "🦈",
+   "Sharks",
+   "about 450 million years"
+  ],
+  "b": [
+   "🌳",
+   "Trees",
+   "about 385 million years"
+  ],
+  "ans": 0,
+  "why": "Sharks were around tens of millions of years before trees"
+ },
+ {
+  "q": "Which is faster?",
+  "a": [
+   "🐆",
+   "A cheetah",
+   "about 110 km/h"
+  ],
+  "b": [
+   "🐎",
+   "A racehorse",
+   "about 70 km/h"
+  ],
+  "ans": 0,
+  "why": "The cheetah is the fastest land animal"
+ },
+ {
+  "q": "Which has more people?",
+  "a": [
+   "🇮🇳",
+   "India",
+   "about 1.45 billion"
+  ],
+  "b": [
+   "🇨🇳",
+   "China",
+   "about 1.41 billion"
+  ],
+  "ans": 0,
+  "why": "India passed China as the most populous country in 2023"
+ }
+]
