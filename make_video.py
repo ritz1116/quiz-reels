@@ -100,6 +100,43 @@ def open_banner(im, t, ev, top=False):
     d.text((cx, cy + 74), "Answer in tomorrow's quiz", font=font(SANS, 40, 700), fill=(24, 20, 40, int(235 * a)), anchor="mm")
     return Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
 
+# ---------------- Nova, the QuizNova host (from 31 Dec 2026) ----------------
+# A recurring character gives the channel a face: an owl in the bottom-left corner that greets viewers, "thinks" while the
+# timer runs and reacts after each answer. Drawn from the Noto owl emoji (no extra assets). Not on the worksheet look,
+# whose page fills the screen. Set QUIZ_HOST=0 to turn it off.
+_EMO = {}
+def _emoji_img(ch, size):
+    key = (ch, size)
+    if key not in _EMO:
+        f = ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf', 109)
+        im = Image.new("RGBA", (160, 160), (0, 0, 0, 0)); ImageDraw.Draw(im).text((80, 80), ch, font=f, embedded_color=True, anchor="mm")
+        _EMO[key] = im.crop(im.getbbox()).resize((size, size), Image.LANCZOS)
+    return _EMO[key]
+
+NOVA_ANSWER = ["Did you get it?", "Bet that fooled a few!", "Nice if you got that!", "Easy... right?", "Ooh, tricky one!"]
+def nova_host(im, t, ev, quiz):
+    if os.environ.get("QUIZ_HOST", "1") == "0": return im
+    if any(e["kind"] in ("open", "outro") and t >= e["start"] for e in ev): return im   # the banners take over
+    first_q = next((e for e in ev if e["kind"] == "question"), None)
+    if not first_q: return im
+    if t < first_q["start"] + 2.3: return im   # the opening hook banner sits in this corner for the first ~2 s
+    say = None; bob = math.sin(t * 2 * math.pi * 0.9) * 8
+    first_think = next((e for e in ev if e["kind"] == "think"), first_q)
+    if t < first_think["start"]: say = "Hi, I'm Nova! Can you beat me?"
+    for e in ev:
+        if e["start"] <= t < e["end"] + 0.6 and e["kind"] == "answer": say = NOVA_ANSWER[e.get("q", 0) % len(NOVA_ANSWER)]
+        if e["start"] <= t < e["end"] and e["kind"] == "think": bob = math.sin(t * 2 * math.pi * 2.2) * 10   # thinking hard
+    im = im.convert("RGBA"); owl = _emoji_img("\U0001F989", 160)
+    im.alpha_composite(owl, (60, int(1530 + bob)))
+    if say:
+        d = ImageDraw.Draw(im); fs = 44
+        while font(SANS, fs, 800).getlength(say) > 600 and fs > 30: fs -= 2
+        tw = font(SANS, fs, 800).getlength(say); x0, y0 = 240, 1555
+        d.rounded_rectangle((x0, y0, x0 + tw + 56, y0 + 96), radius=48, fill=(255, 255, 255, 245), outline=(24, 20, 40, 255), width=4)
+        d.polygon([(x0 + 4, y0 + 40), (x0 - 26, y0 + 62), (x0 + 10, y0 + 64)], fill=(24, 20, 40, 255))
+        d.text((x0 + 28, y0 + 48), say, font=font(SANS, fs, 800), fill=(24, 20, 40, 255), anchor="lm")
+    return im.convert("RGB")
+
 def game_banner(im, t, ev):
     """QuizNova Live: during the closing score card, a strip sends viewers to the web game.
     Drawn above the card (which starts at y=560 in every style), clear of Instagram's buttons and caption.
@@ -315,7 +352,8 @@ def main(quiz_path, out_dir):
     silent = os.path.join(out_dir, "video.tmp.mp4"); final = os.path.join(out_dir, "quiz.mp4")
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-c:v", "libx264", "-crf", "19", "-preset", "veryfast", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
-    for i in range(int(total * FPS)): p.stdin.write(game_banner(open_banner(ws.frame(i / FPS), i / FPS, ev, top=style == "worksheet"), i / FPS, ev).tobytes())
+    host = (lambda im, t: im) if style == "worksheet" else (lambda im, t: nova_host(im, t, ev, quiz))
+    for i in range(int(total * FPS)): p.stdin.write(game_banner(open_banner(host(ws.frame(i / FPS), i / FPS), i / FPS, ev, top=style == "worksheet"), i / FPS, ev).tobytes())
     p.stdin.close(); assert p.wait() == 0, "ffmpeg video encode failed"
     tmp = os.path.join(out_dir, "quiz.tmp.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
