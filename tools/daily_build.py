@@ -37,10 +37,13 @@ def puzzle_for(d):
         # 7-day rotation from 1 Jan 2027: two new games (Guess the Word by Emoji, Higher or Lower) join the proven ones;
         # English traps leave (33-198 views in late Dec). K continues each series where the 6-day rotation left it.
         # Would You Rather takes Myth or Fact's day (myth: 26-750 views; WYR is one of the highest-comment formats)
-        order = ["emoji", "wyr", "science", "hl", "illusion", "findit", "maths"]
-        base = {"emoji": 0, "wyr": 0, "science": 4, "hl": 0, "illusion": 3, "findit": 7, "maths": 4}
-        m = (d - datetime.date(2027, 1, 1)).days; kind = order[m % 7]; k = base[kind] + m // 7
-        return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)
+        # Spot the Difference (puzzles/spotdiff.py) added 30 Dec: one of the most repeated viral puzzle formats. 8-day cycle.
+        order = ["emoji", "wyr", "science", "hl", "illusion", "spot", "findit", "maths"]
+        base = {"emoji": 0, "wyr": 0, "science": 4, "hl": 0, "illusion": 3, "spot": 0, "findit": 7, "maths": 4}
+        m = (d - datetime.date(2027, 1, 1)).days; kind = order[m % 8]; k = base[kind] + m // 8
+        if kind == "findit": return ("findit.py", k, "")
+        if kind == "spot": return ("spotdiff.py", k, "")
+        return ("brain.py", k, kind)
     if d >= ROTATION2_START:
         # from 16 Dec: 6-day rotation. Myth or Fact (best reel of 8-14 Dec) and optical illusions join the traps and Find it.
         # K carries on each series where the 4-day rotation left it, so nothing repeats.
