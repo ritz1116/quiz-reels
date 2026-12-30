@@ -36,8 +36,9 @@ def puzzle_for(d):
     if d >= datetime.date(2027, 1, 1):
         # 7-day rotation from 1 Jan 2027: two new games (Guess the Word by Emoji, Higher or Lower) join the proven ones;
         # English traps leave (33-198 views in late Dec). K continues each series where the 6-day rotation left it.
-        order = ["emoji", "myth", "science", "hl", "illusion", "findit", "maths"]
-        base = {"emoji": 0, "myth": 3, "science": 4, "hl": 0, "illusion": 3, "findit": 7, "maths": 4}
+        # Would You Rather takes Myth or Fact's day (myth: 26-750 views; WYR is one of the highest-comment formats)
+        order = ["emoji", "wyr", "science", "hl", "illusion", "findit", "maths"]
+        base = {"emoji": 0, "wyr": 0, "science": 4, "hl": 0, "illusion": 3, "findit": 7, "maths": 4}
         m = (d - datetime.date(2027, 1, 1)).days; kind = order[m % 7]; k = base[kind] + m // 7
         return ("findit.py", k, "") if kind == "findit" else ("brain.py", k, kind)
     if d >= ROTATION2_START:

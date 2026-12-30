@@ -245,6 +245,39 @@ def hl_cards():
         cards.append(c)
     return cards
 
+# ---- Would You Rather (from 2 Jan 2027): no right answer, so everyone has an opinion and comments. Research (Dec 2026):
+# one of the highest-comment formats on Shorts and TikTok; comments are QuizNova's weakest number. data/wyr_bank.json.
+def wyr_draw(c):
+    def draw(img, d, a):
+        for side, (item, col, lab) in enumerate(((c["wa"], (225, 60, 70), "RED"), (c["wb"], (50, 110, 230), "BLUE"))):
+            y0 = 400 + side * 400
+            d.rounded_rectangle((80, y0, W - 80, y0 + 360), 48, fill=A(col, a))
+            paste_emoji(img, item[0], 250, y0 + 180, 200)
+            f = F('ExtraBold', 62); words = item[1].split(); lines = [""]
+            for w_ in words:
+                t_ = (lines[-1] + " " + w_).strip()
+                if f.getlength(t_) <= 560: lines[-1] = t_
+                else: lines.append(w_)
+            for k_, ln in enumerate(lines[:3]): d.text((400, y0 + 180 + (k_ - (len(lines[:3]) - 1) / 2) * 74), ln, font=f, fill=A((255, 255, 255), a), anchor="lm")
+            d.text((W - 120, y0 + 40), lab, font=F('ExtraBold', 40), fill=A((255, 255, 255), a * 0.8), anchor="rm")
+        d.ellipse((540 - 70, 780 - 70, 540 + 70, 780 + 70), fill=A((255, 220, 60), a), outline=A((24, 20, 40), a), width=6)
+        text_c(d, 780 - 34, "OR", F('ExtraBold', 60), A((24, 20, 40), a))
+    return draw
+
+def wyr_cards():
+    bank = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "wyr_bank.json")))
+    n = len(bank); cards = []; reacts = ["Tough one!", "Hmm, I'd pick red!", "This one splits everyone!"]
+    for j in range(4):
+        x = bank[(K * 4 + j) % n]
+        c = dict(q="Would you rather...", wa=x["a"], wb=x["b"], opts=[], ans=None)
+        c["draw"] = wyr_draw(c)
+        if j == 3:
+            c.update(open=True, answer="", say=f"Last one. Would you rather {x['a'][1].lower()}, or {x['b'][1].lower()}? Comment red or blue!")
+        else:
+            c.update(say=f"Would you rather {x['a'][1].lower()}, or {x['b'][1].lower()}?", why="Red or blue? Comment yours!", say_ans=reacts[j % 3])
+        cards.append(c)
+    return cards
+
 # ---- optical illusions: each is drawn so that the truth is sometimes "the same" and sometimes really different ----
 def _rng(j): return random.Random(K * 10 + j + 7)
 
@@ -326,6 +359,7 @@ def illusion_cards():
 CFG = {"maths": dict(tag="MATHS", bg=((30, 40, 100), (10, 12, 40)), hook="Most people get number 4 wrong", voice="am_puck", cards=maths_cards),
        "english": dict(tag="ENGLISH", bg=((90, 30, 70), (30, 8, 26)), hook="90% get number 3 wrong", voice="bf_emma", cards=lambda: bank_cards(ENGLISH)),
        "science": dict(tag="SCIENCE", bg=((14, 70, 80), (4, 22, 28)), hook="90% get number 4 wrong", voice="am_puck", cards=lambda: bank_cards(SCIENCE)),
+       "wyr": dict(tag="WOULD YOU RATHER", bg=((60, 20, 80), (16, 6, 24)), hook="Number 4 is impossible", voice="bf_emma", cards=wyr_cards),
        "hl": dict(tag="HIGHER OR LOWER", bg=((110, 40, 30), (30, 10, 8)), hook="Number 3 shocks everyone", voice="am_puck", cards=hl_cards),
        "emoji": dict(tag="GUESS THE WORD", bg=((30, 70, 140), (8, 18, 48)), hook="Only 1 in 20 get all 4", voice="bf_emma", cards=emoji_cards),
        "myth": dict(tag="MYTH OR FACT", bg=((70, 30, 110), (20, 8, 40)), hook="Number 4 fools almost everyone", voice="bf_emma", cards=myth_cards),
@@ -389,9 +423,10 @@ def make_frame():
         img = BG.copy(); d = ImageDraw.Draw(img)
         if t >= END:
             u = t - END
-            text_c(d, 660, "Your score?", F('ExtraBold', 110), A(CREAM, back(seg(u, 0, .4))))
-            text_c(d, 820, f"Comment it + your answer to #{n}", F('Bold', 54), A(YEL, eout(seg(u, .4, .8))))
-            text_c(d, 940, "Answer in tomorrow's puzzle", F('SemiBold', 50), A(MUTE, eout(seg(u, .8, 1.2))))
+            wy = KIND == "wyr"
+            text_c(d, 660, "Your picks?" if wy else "Your score?", F('ExtraBold', 110), A(CREAM, back(seg(u, 0, .4))))
+            text_c(d, 820, "Comment RED or BLUE for all 4" if wy else f"Comment it + your answer to #{n}", F('Bold', 54), A(YEL, eout(seg(u, .4, .8))))
+            text_c(d, 940, "See who agrees with you" if wy else "Answer in tomorrow's puzzle", F('SemiBold', 50), A(MUTE, eout(seg(u, .8, 1.2))))
             text_c(d, 1150, "FOLLOW QUIZNOVA", F('ExtraBold', 76), A(CREAM, eout(seg(u, 1.2, 1.6))))
             if PREV:  # yesterday's answer lives on the end card: it rewards watching to the end and keeps the first 3 s for the hook
                 h = eout(seg(u, 1.6, 2.0)); f = F('ExtraBold', 52)
@@ -401,7 +436,7 @@ def make_frame():
             return img.convert('RGB')
         i = max([k for k in range(n) if t >= T[k][0]] or [0]); q0, th0, r0, e0 = T[i]; c = CARDS[i]; u = max(0.0, t - q0)
         a = eout(seg(u, 0, .35)); rv = eout(seg(t, r0, r0 + .3)) if (t >= r0 and not c.get("open")) else 0.0
-        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion", "emoji", "hl") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
+        spaced(d, 130, f"{CFG['tag']} {i + 1} OF {n}" if KIND in ("myth", "illusion", "emoji", "hl", "wyr") else f"{CFG['tag']} TRAP {i + 1} OF {n}", F('Bold', 40), YEL, sp=8)
         for k in range(n):
             x = W / 2 + (k - (n - 1) / 2) * 56; col = GREEN if k < i else (YEL if k == i else (90, 96, 130))
             d.ellipse((x - 12, 203, x + 12, 227), fill=col)
@@ -440,8 +475,8 @@ def make_frame():
             # banners sit inside the safe zone: Reels and Shorts cover the bottom ~300 px (y > 1610) with the caption and buttons
             by = min(pend + 40, 1490)
             d.rounded_rectangle((90, by, W - 90, by + 120), 40, fill=A((255, 196, 40), p))
-            text_c(d, by + 8, ("A or B? Comment it!" if KIND == "hl" else "MYTH or FACT? Comment it!") if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 56), A((24, 20, 40), p))
-            text_c(d, by + 72, "Answer in tomorrow's puzzle", F('Bold', 38), A((24, 20, 40), p))
+            text_c(d, by + 8, "RED or BLUE? Comment it!" if KIND == "wyr" else ("A or B? Comment it!" if KIND == "hl" else "MYTH or FACT? Comment it!") if len(c["opts"]) == 2 else "A, B or C? Comment it!", F('ExtraBold', 56), A((24, 20, 40), p))
+            text_c(d, by + 72, "See what everyone picked in the comments" if KIND == "wyr" else "Answer in tomorrow's puzzle", F('Bold', 38), A((24, 20, 40), p))
         # hook for the first 3 s (yesterday's answer is on the end card). Placed under the options/timer but above y 1610,
         # where Instagram/Facebook Reels and YouTube Shorts draw the caption and buttons (it used to sit at 1720-1840, hidden)
         hy = min(ty + 62 + 24, 1500); hend = 3.0 if hy >= ty + 62 or i else min(3.0, th0)
@@ -472,13 +507,15 @@ if __name__ == "__main__":
                  "science": "Science Traps: 90% Get Number 4 Wrong #Shorts", "myth": "Myth or Fact: Number 4 Fools Almost Everyone #Shorts",
                  "illusion": "Your Eyes Will Lie to You 👀 4 Optical Illusions #Shorts",
                  "emoji": "Guess the Word by Emoji 🤔 Only 1 in 20 Get All 4 #Shorts",
-                 "hl": "Higher or Lower? Number 3 Shocks Everyone 🤯 #Shorts"}[KIND]
-        caption = {"hl": "Which is bigger, older, faster? 4 comparisons that sound easy 🤯 The last one is on you: comment A or B 👇 The answer opens tomorrow's puzzle, so follow!",
+                 "hl": "Higher or Lower? Number 3 Shocks Everyone 🤯 #Shorts",
+                 "wyr": "Would You Rather? Number 4 Is Impossible 😱 #Shorts"}[KIND]
+        caption = {"wyr": "Would you rather...? 4 impossible choices 😱 Comment RED or BLUE for each one 👇 Let's see who agrees with you!",
+                   "hl": "Which is bigger, older, faster? 4 comparisons that sound easy 🤯 The last one is on you: comment A or B 👇 The answer opens tomorrow's puzzle, so follow!",
                    "emoji": "Guess the word from the emojis 🤔 3 seconds each. The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!",
                    "myth": "Myth or fact? 4 things you've probably believed your whole life 🤯 The last one is on you: comment MYTH or FACT 👇 The answer opens tomorrow's puzzle, so follow!",
                    "illusion": "4 optical illusions, 2 seconds each 👀 Trust your eyes? The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
                    }.get(KIND, f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!")
-        tags = {"hl": ["#higherorlower", "#didyouknow", "#facts", "#mindblown"], "emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
+        tags = {"wyr": ["#wouldyourather", "#thisorthat", "#choose", "#fun"], "hl": ["#higherorlower", "#didyouknow", "#facts", "#mindblown"], "emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
                 }.get(KIND, ["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion"])
         json.dump(dict(title=title, caption=caption, hashtags=tags + ["#quiz", "#quiznova"],
                        open_answer=last["answer"]), open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1)
