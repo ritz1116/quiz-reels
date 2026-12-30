@@ -154,8 +154,10 @@ def end_frame(u):
     return out
 
 FIRST = frame(0.5)
+# caption starts with the search words ("find the odd one out"), like the quiz captions: Instagram now ranks Reels by
+# topic fit and search, and the first words are what show under the Reel
 META = dict(title="Find the Odd One Out: Only 1 in 50 Get All 3 #Shorts",
-            caption=f"Only 1 in 50 find all 3 👀 Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
+            caption=f"Find the odd one out 👀 Only 1 in 50 find all 3. Level 3 is the hard one: find the {h[1]}.\n\nComment your score out of 3 👇 and tag a friend to try it!",
             hashtags=["#findit", "#brainteaser", "#puzzle", "#eyetest", "#opticalillusion", "#quiznova"], target=h[1])
 if SPEED:
     META = dict(title="Find It Speed Round: 5 Levels, 4 Seconds Each #Shorts",
