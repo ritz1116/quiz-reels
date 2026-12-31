@@ -1,0 +1,100 @@
+{
+ "events": [
+  {
+   "kind": "question",
+   "start": 0.4,
+   "end": 2.491,
+   "q": 0
+  },
+  {
+   "kind": "think",
+   "start": 2.791,
+   "end": 4.791,
+   "q": 0
+  },
+  {
+   "kind": "answer",
+   "start": 4.791,
+   "end": 6.049,
+   "q": 0
+  },
+  {
+   "kind": "question",
+   "start": 7.149,
+   "end": 9.133,
+   "q": 1
+  },
+  {
+   "kind": "think",
+   "start": 9.433,
+   "end": 11.433,
+   "q": 1
+  },
+  {
+   "kind": "answer",
+   "start": 11.433,
+   "end": 12.884,
+   "q": 1
+  },
+  {
+   "kind": "question",
+   "start": 13.984,
+   "end": 16.075,
+   "q": 2
+  },
+  {
+   "kind": "think",
+   "start": 16.375,
+   "end": 18.375,
+   "q": 2
+  },
+  {
+   "kind": "answer",
+   "start": 18.375,
+   "end": 19.505,
+   "q": 2
+  },
+  {
+   "kind": "question",
+   "start": 20.605,
+   "end": 22.867,
+   "q": 3
+  },
+  {
+   "kind": "think",
+   "start": 23.167,
+   "end": 25.167,
+   "q": 3
+  },
+  {
+   "kind": "answer",
+   "start": 25.167,
+   "end": 27.001,
+   "q": 3
+  },
+  {
+   "kind": "question",
+   "start": 28.101,
+   "end": 30.299,
+   "q": 4
+  },
+  {
+   "kind": "think",
+   "start": 30.599,
+   "end": 32.599,
+   "q": 4
+  },
+  {
+   "kind": "answer",
+   "start": 32.599,
+   "end": 34.54,
+   "q": 4
+  },
+  {
+   "kind": "outro",
+   "start": 35.64,
+   "end": 40.675
+  }
+ ],
+ "total": 41.875
+}
