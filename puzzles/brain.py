@@ -197,7 +197,9 @@ def myth_cards():
 # formats in Shorts (a Quiz Dino emoji video passed 10M views). Questions live in data/emoji_bank.json, so the weekly
 # trend research can add new ones without touching code.
 def emoji_cards():
-    bank = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "emoji_bank.json")))
+    # K 0 is the first emoji puzzle, posted 1 Jan 2027: a New Year set (data/emoji_newyear.json). Meta said in Oct 2026
+    # that ~45% of recommended Reels are under a day old and timely topics should go out promptly; New Year searches peak 1 Jan.
+    bank = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "emoji_newyear.json" if K == 0 else "emoji_bank.json")))
     n = len(bank); r = random.Random(K); cards = []
     for j in range(4):
         x = bank[(K * 4 + j) % n]; opts = [x["a"]] + x["w"][:2]; r.shuffle(opts); ans = opts.index(x["a"])
@@ -517,6 +519,10 @@ if __name__ == "__main__":
                    }.get(KIND, f"4 {KIND} traps, 2 seconds each 🧠 The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!")
         tags = {"wyr": ["#wouldyourather", "#thisorthat", "#choose", "#fun"], "hl": ["#higherorlower", "#didyouknow", "#facts", "#mindblown"], "emoji": ["#emojiquiz", "#guesstheword", "#emojichallenge", "#brainteaser"], "myth": ["#mythorfact", "#didyouknow", "#facts", "#mindblown"], "illusion": ["#opticalillusion", "#illusion", "#braintest", "#eyetest"]
                 }.get(KIND, ["#" + KIND + "quiz", "#brainteaser", "#puzzle", "#trickquestion"])
+        if KIND == "emoji" and K == 0:  # 1 Jan New Year edition (see emoji_cards)
+            title = "New Year Emoji Quiz 🎆 Only 1 in 20 Get All 4 #Shorts"
+            caption = "Guess the New Year word from the emojis 🎆🤔 3 seconds each. The last one is on you: comment A, B or C 👇 The answer opens tomorrow's puzzle, so follow!"
+            tags = ["#newyear"] + tags[:3]
         json.dump(dict(title=title, caption=caption, hashtags=tags + ["#quiz", "#quiznova"],
                        open_answer=last["answer"]), open(f'{D}/meta.json', 'w'), ensure_ascii=False, indent=1)
         print(out)

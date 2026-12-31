@@ -1,0 +1,6 @@
+[
+ {"e": ["🔢", "⬇️"], "a": "Countdown", "w": ["Times table", "Low score"], "why": "Count + down"},
+ {"e": ["🔥", "🛠️"], "a": "Fireworks", "w": ["Campfire", "Fire drill"], "why": "Fire + works"},
+ {"e": ["🆕", "🗓️"], "a": "New Year", "w": ["Calendar", "Birthday"], "why": "New + year"},
+ {"e": ["🕛", "🌙"], "a": "Midnight", "w": ["Moonlight", "Lunchtime"], "why": "12 o'clock at night"}
+]
