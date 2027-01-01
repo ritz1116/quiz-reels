@@ -381,7 +381,8 @@ def synth():
     for i, c in enumerate(CARDS):
         lines[f"q{i}"] = c["say"]
         if not c.get("open"): lines[f"a{i}"] = c["say_ans"]
-    lines["end"] = "How many did you get? Comment your score, and your answer to the last one!"
+    lines["end"] = ("Which did you pick? Comment red or blue for all four, and see who agrees with you!" if KIND == "wyr"
+                    else "How many did you get? Comment your score, and your answer to the last one!")
     for key, text in lines.items():
         s, sr = k.create(text, voice=v, speed=1.1, lang="en-gb" if v[0] == "b" else "en-us")
         ab = np.abs(s); idx = np.where(ab > 0.01)[0]; s = s[max(0, idx[0] - 400):idx[-1] + 1600]
