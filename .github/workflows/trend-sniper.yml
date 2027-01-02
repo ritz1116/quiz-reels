@@ -3,9 +3,10 @@
 # At most TREND_MAX_PER_DAY trend videos a day (repo variable, default 1).
 # Set repo variable TREND_MODE=review to hold videos until you run "trend-approve" with the release tag.
 name: trend-sniper
+# 2 Jan 2027: automatic runs switched off at the owner's request (the Claude API credits ran out and trend quizzes got the
+# fewest views). Trends are now checked once a week by a scheduled Claude task that writes the week's trending quizzes into
+# the Sheet at no cost. To run it by hand: Actions > trend-sniper > Run workflow (needs API credit).
 on:
-  schedule:
-    - cron: "23 4,7,10,13 * * *"   # ~09:53, 12:53, 15:53, 18:53 IST (clear of the daily quiz, queue and challenge slots)
   workflow_dispatch:
 permissions:
   contents: write
