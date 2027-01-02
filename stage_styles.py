@@ -135,15 +135,19 @@ class Stage:
         # hook over the first question (never a separate title screen)
         if t < 2.8:
             a = max(0.0, min(1.0, (2.8 - t) / 0.35))   # on from frame 0 (cover + first glance), fades out
-            y = H - 330
-            d.rounded_rectangle((80, y, W - 80, y + 170), 40, fill=S["chip"] + (int(245 * a),))
-            hk = self.quiz.get("hook") or f"Only 1 in 10 score {n}/{n}"; hf = self.F(62, 800)
+            # kept above the bottom 310 px, which YouTube's title/channel bar and Instagram's caption cover
+            # (safe-zone guides, Dec 2026: Shorts bottom 300 px, Reels 310 px); it used to sit at 1590-1760, mostly hidden.
+            # Sits just under the options, no lower than 1460-1610 unless a long question pushes the options down
+            # (then just under them, so it never covers an answer).
+            y = max(min(oy + 560 + 26, H - 310 - 150), oy + 560 + 14)
+            d.rounded_rectangle((80, y, W - 80, y + 150), 40, fill=S["chip"] + (int(245 * a),))
+            hk = self.quiz.get("hook") or f"Only 1 in 10 score {n}/{n}"; hf = self.F(60, 800)
             while hf.getlength(hk) > W - 200 and hf.size > 42: hf = self.F(hf.size - 2, 800)
-            d.text((W / 2, y + 62), hk, font=hf, fill=S["chiptext"] + (int(255 * a),), anchor="mm")
+            d.text((W / 2, y + 55), hk, font=hf, fill=S["chiptext"] + (int(255 * a),), anchor="mm")
             parts = [x for x in (self.quiz.get("day_line"), self.quiz.get("prev_line")) if x] or ["answer before the timer runs out"]
-            sub = parts[0] if t < 1.4 or len(parts) == 1 else parts[1]; f = self.F(38, 600)
+            sub = parts[0] if t < 1.4 or len(parts) == 1 else parts[1]; f = self.F(36, 600)
             while f.getlength(sub) > W - 200 and f.size > 26: f = self.F(f.size - 2, 600)
-            d.text((W / 2, y + 128), sub, font=f, fill=S["chiptext"] + (int(230 * a),), anchor="mm")
+            d.text((W / 2, y + 113), sub, font=f, fill=S["chiptext"] + (int(230 * a),), anchor="mm")
         return Image.alpha_composite(im, ov).convert("RGB")
 
     def ranks(self, d, ov, u):
